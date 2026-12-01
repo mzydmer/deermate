@@ -4,7 +4,7 @@
 
 维护责任：变更提交者更新受影响路由和验证证据，仓库维护者 `mzydmer` 审阅跨模块与工程接口变化。模块 owner 指代码职责，不代表存在额外团队或权限。
 
-当前落地范围是 Issue [#21](https://github.com/mzydmer/deermate/issues/21) 的第一批导航。后续注册表、调度器、hooks、源码规模检查与平台保护的验收见[实施规格](../specs/engineering-verification.md)；不能把本文中的建议当作已生效的检查。
+当前落地范围是 Issue [#21](https://github.com/mzydmer/deermate/issues/21) 的导航和首批核心离线验证入口。[注册表](verification.yml)已登记文档、设计、Go 与 Python tests/wheel；其余专项、hooks、源码规模检查与平台保护的验收见[实施规格](../specs/engineering-verification.md)。不能把核心检查通过当作全部专项已验收。
 
 ## 开始一个任务
 
@@ -22,12 +22,22 @@
 
 | 验证层级 | 什么时候使用 | 入口与边界 |
 | --- | --- | --- |
-| 局部检查（计划中的 `quick`） | 日常修复、文档与小范围行为变化 | 路由中的静态检查和 focused tests；不自动启动容器、远端或模型 |
-| owner 完整检查（计划中的 `full`） | 跨模块或准备合并 | 保留 Go race、Python 平台检查和受管前端构建；不暗含所有专项 |
+| 核心 `quick` | 日常修复、文档与小范围行为变化 | 已登记的文档/design/token 与调度器 focused tests；不自动启动容器、远端或模型 |
+| 核心 `full` | 受影响核心 owner 的完整离线命令 | 增加已登记的 Go verify/vet/race/evaluation/build 和 Python tests/wheel；其他既有 Ruff/平台专项及受管前端检查仍按原 CI/ROUTES 补齐 |
 | integration / browser / image / recovery 专项 | 对应接缝变化 | 现有专项验证器；分别声明隔离目录、端口、资源、timeout 和收据 |
 | live / research 专项 | 明确需要真实模型或 Native 效果 | 独立授权、输入与预算；普通 PR 不隐式调用 |
 
-上述名称尚不是可执行 CLI。当前命令以 ROUTES 与已有 CI 为准，统一注册表实施后才提供新调度入口。保留现有完整 CI，不能用新的选择器提前删减覆盖。
+核心入口用法（仓库根目录，`TASK_BASE` 是真实任务起点）：
+
+```bash
+python scripts/engineering_checks.py plan --base "$TASK_BASE"
+python scripts/engineering_checks.py run --base "$TASK_BASE"
+python scripts/engineering_checks.py run --profile full --base "$TASK_BASE" --check go.race
+```
+
+`plan` 只展示受管 argv、cwd、依赖、timeout 和选择原因；`run` 才执行。报告固定标注 `core-offline-only`。缺 base/diff 或共享变更扩大本 profile 的离线选择；`--check` 是同一注册表中指定检查的最小重跑，不放宽 profile。前端完整应用、Gateway、镜像/恢复及 live/research 尚未纳入自动调度；保留原专项入口和完整 CI，不按路径提前删减覆盖。
+
+Go、文档/设计和 Python tests/wheel 的既有 CI 配置已改为调用同一注册表，实际执行结果按同 SHA 核验。其他 job 仍使用原入口；13个稳定 job、双平台和原验证覆盖保留。收据保存在 `.deermate/verification/engineering/`，每次独立命名、权限0600，不保存子进程stdout。失败、超时、取消、缺工具或不完整结果不能汇总成功。
 
 “离线”表示不调用付费 Provider 或真实 Native 任务。真实 loopback HTTP、SQLite 和协议 fixture 仍能提供运行证据；下载上游、安装依赖和拉取镜像可能需要互联网。
 
@@ -45,8 +55,8 @@
 | --- | --- | --- | --- |
 | 文档约定 | 提交者 / 每项变更 | 需求、边界和文档影响必须说明；资料 aging 是提醒 | AGENTS、文档策略与 PR 模板已存在；规则文字不会自动执行 Git 检查 |
 | 本地 hooks | checkout 的使用者 / 本地 commit、push | 以后按 opt-in 配置快速检查；不得静默改暂存区 | 尚未提供仓库统一 hooks；个人全局 hooks 不是公共项目能力 |
-| CI | workflow 维护者 / push、PR | 现有 Go/Python/UI/文档/集成检查，失败不能包装成功 | [CI 源码](../../.github/workflows/ci.yml)及同 SHA Actions 结果；main `aa98969` 的 13 项成功是历史证据 |
-| 合并保护 | 仓库维护者 / GitHub 合并 | required checks 与 bypass 由平台设置决定 | 尚未核验或修改当前 rulesets；CI 成功、CODEOWNERS 和配置文件不等于保护已生效 |
+| CI | workflow 维护者 / push、PR | 原 Go/Python/UI/文档/集成检查，核心入口的汇总拒绝失败/缺失 | [CI 源码](../../.github/workflows/ci.yml)及同 SHA Actions 结果；跨job聚合尚未新增，`aa98969` 的13项成功属于历史证据 |
+| 合并保护 | 仓库维护者 / GitHub 合并 | required checks 与 bypass 由平台设置决定 | 2026-11-30只读API返回rulesets空列表，经典branch protection读取403，当前保护未能完整核验；未修改平台设置 |
 
 安装 hooks 前核对有效 `core.hooksPath` 和既有入口，不覆盖全局设置。关键工具缺失、异常或超时应失败，不能将未检查算通过。平台保护、扫描服务、Secrets、Environment 与 registry 写入按各自授权和验收处理。
 

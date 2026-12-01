@@ -899,3 +899,12 @@ PR19最终d944857的13项CI与Linux候选通过，独立评审合入main `b9f20f
 129条本地导航目标、产品文档影响、七幅图示、82文件设计门禁、token 和 diff whitespace 检查通过。三条初始坏链接已修正；系统 Python 缺 PyYAML 的两项失败保留于本次执行记录，切换已有开发 venv 后通过。仅贡献者文档，无客户行为变化，见[影响说明](change-notes/engineering-navigation-2026-11-30.md)。#21 B/C 调度器/hooks/guard 和 #22 正常动效验收仍未实施，issue保持打开。
 
 现有托管升级未应用；本机HTTPS/SSH超时与阿里云登录域名连接中断仍待定位，不能将原因归于已证实的资源或实例故障。新本地发布包装为构建加上内存/CPU上限、传输按内容摘要隔离，2970项归档文件哈希与私有helper语法已核对；没有据此声称云端构建、重启或切换成功。真实trace-demo两轮Codex/ARMS验收仍未完成。
+
+
+## 2026-11-30 · 首批核心离线验证注册与受管执行（#21 B，未完成全部范围）
+
+新增verification.yml与engineering_checks.py，本地/原CI复用文档、设计、Go五项和Python tests/wheel的argv/cwd/工具/timeout。NUL分隔Git变更包括新增、删除、重命名两侧与未跟踪文件；缺base或共享合同扩大本profile的离线范围，plan不执行，未知profile/owner、越界路径、重复定义拒绝。结果身份包含实际source、dirty标记、runner/registry摘要及base；超时/取消只终止本次子进程组，每次0600私有收据不录stdout，缺失/失败/unknown不变绿。coverage明确为core-offline-only，未将此helper的聚合宣称为GitHub跨job或合并保护。
+
+37项真实Git/子进程/CLI回归通过，核心quick五项实际通过；受管入口完整Python为551 passed / 13 skipped（117.53s）与一条既有上游提示，wheel隔离构建成功。初次Ruff导入/行宽修正后通过；最终结构化拒绝原因的小改动复验37项和Ruff通过，不重跑无关runtime套件。保留13个CI job与原双平台/前端/Gateway/镜像/恢复，没有按路径减少覆盖。新Go入口因本机PATH缺工具待实际同SHA CI，远端导航提交8a0b8cf的绿灯不当作本实现绿灯。
+
+rulesets只读API返回空列表，经典branch protection读取403，当前保护未完整核验且未修改。剩余专项注册、跨job聚合、Action固定、hooks/规模guard及平台实测仍待实施，#21保持打开，#22尚未开始。见[影响与验证记录](change-notes/engineering-core-checks-2026-11-30.md)。云端恢复、升级与真实Codex/ARMS待办不变。

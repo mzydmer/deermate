@@ -1,0 +1,117 @@
+version: 1
+owners:
+  docs: [docs/**, README*, AGENTS.md, CONTRIBUTING.md]
+  design: [design.md, frontend/**, backend/internal/controlplane/**, scripts/*design*, scripts/sync_design_tokens.py]
+  go: [backend/**]
+  python: [src/**, tests/**, scripts/**, deploy/**, pyproject.toml]
+shared: [.github/**, docs/engineering/**, scripts/engineering_checks.py, tests/test_engineering_checks.py, pyproject.toml, deploy/deerflow.lock]
+checks:
+  - id: docs.catalog
+    owner: docs
+    profiles: [quick, full]
+    command: ['{python}', scripts/product_docs.py, --base, '{base}']
+    cwd: .
+    dependencies: [git]
+    cost: offline
+    timeout: 60
+    receipt: .deermate/verification/engineering/docs.catalog.json
+  - id: docs.diagrams
+    owner: docs
+    profiles: [quick, full]
+    command: ['{python}', scripts/product_doc_diagrams.py]
+    cwd: .
+    dependencies: []
+    cost: offline
+    timeout: 60
+    receipt: .deermate/verification/engineering/docs.diagrams.json
+  - id: design.gate
+    owner: design
+    profiles: [quick, full]
+    command: ['{python}', scripts/design_gate.py]
+    cwd: .
+    dependencies: []
+    cost: offline
+    timeout: 120
+    receipt: .deermate/verification/engineering/design.gate.json
+  - id: design.tokens
+    owner: design
+    profiles: [quick, full]
+    command: ['{python}', scripts/sync_design_tokens.py, --check]
+    cwd: .
+    dependencies: []
+    cost: offline
+    timeout: 60
+    receipt: .deermate/verification/engineering/design.tokens.json
+  - id: go.verify
+    owner: go
+    profiles: [full]
+    command: [go, mod, verify]
+    cwd: backend
+    dependencies: [go]
+    cost: offline
+    timeout: 120
+    receipt: .deermate/verification/engineering/go.verify.json
+  - id: go.vet
+    owner: go
+    profiles: [full]
+    command: [go, vet, ./...]
+    cwd: backend
+    dependencies: [go]
+    cost: offline
+    timeout: 300
+    receipt: .deermate/verification/engineering/go.vet.json
+  - id: go.race
+    owner: go
+    profiles: [full]
+    command: [go, test, -race, ./...]
+    cwd: backend
+    dependencies: [go]
+    cost: offline
+    timeout: 600
+    receipt: .deermate/verification/engineering/go.race.json
+  - id: go.evaluation
+    owner: go
+    profiles: [full]
+    command: [go, test, -race, '-tags=deermate_evaluation', ./internal/controlplane, -run, '^TestEvaluation']
+    cwd: backend
+    dependencies: [go]
+    cost: offline
+    timeout: 300
+    receipt: .deermate/verification/engineering/go.evaluation.json
+  - id: go.build
+    owner: go
+    profiles: [full]
+    command: [go, build, -trimpath, ./cmd/deermate]
+    env: {CGO_ENABLED: '0'}
+    cwd: backend
+    dependencies: [go]
+    cost: offline
+    timeout: 300
+    receipt: .deermate/verification/engineering/go.build.json
+  - id: python.tests
+    owner: python
+    profiles: [full]
+    command: ['{python}', -m, pytest, -q, --ssh-receipt, .deermate/verification/ssh-ci.json]
+    cwd: .
+    dependencies: []
+    cost: offline
+    timeout: 600
+    receipt: .deermate/verification/engineering/python.tests.json
+  - id: python.wheel
+    owner: python
+    profiles: [full]
+    command: ['{python}', -m, build, --wheel]
+    cwd: .
+    dependencies: []
+    cost: offline
+    timeout: 300
+    receipt: .deermate/verification/engineering/python.wheel.json
+  - id: engineering.tests
+    owner: python
+    profiles: [quick, full]
+    command: ['{python}', -m, pytest, -q, tests/test_engineering_checks.py]
+    cwd: .
+    dependencies: []
+    cost: offline
+    timeout: 120
+    receipt: .deermate/verification/engineering/engineering.tests.json

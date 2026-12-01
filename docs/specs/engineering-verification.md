@@ -1,6 +1,6 @@
 # 工程导航、验证调度与证据规格
 
-状态：#21 分批实施；导航先行，调度与平台保护不得预先宣称完成。需求依据 NFR-004（普通测试无模型凭据）、NFR-005（可复核证据）、NFR-006（可接续交付）与 NFR-010（唯一上游锁）。[Issue #21](https://github.com/mzydmer/deermate/issues/21) 跟踪验收，[当前状态](../STATUS.md) 记录交付，[工程指南](../engineering/README.md) 是贡献者入口。
+状态：#21 分批实施；导航与首批核心调度已实现，全部专项与平台保护尚未完成。需求依据 NFR-004（普通测试无模型凭据）、NFR-005（可复核证据）、NFR-006（可接续交付）与 NFR-010（唯一上游锁）。[Issue #21](https://github.com/mzydmer/deermate/issues/21) 跟踪验收，[当前状态](../STATUS.md) 记录交付，[工程指南](../engineering/README.md) 是贡献者入口。
 
 ## 目标与范围
 
@@ -18,7 +18,7 @@
 
 ## B：受管注册表与执行
 
-唯一注册表计划位于 `docs/engineering/verification.yml`，只登记实际复用的检查。每项包含稳定 ID、owner、when_changed、command 的 argv、cwd、dependencies、成本类别、timeout、收据 allowlist、skip 理由与最小失败重跑入口。配置未知字段、未知 owner/profile、逃逸路径或重复 ID 均失败。
+首批唯一核心注册表已位于 `docs/engineering/verification.yml`，登记文档/设计、Go及Python tests/wheel。owner路径是when_changed来源，`--check`提供最小失败重跑；元数据含argv/cwd/依赖/成本/timeout/私有收据路径，配置未知字段、未知owner/profile、逃逸路径或重复ID均失败。quick/full目前限核心范围，汇总标注core-offline-only；Ruff/前端/Gateway/镜像/恢复等剩余专项仍需逐项迁入，不能据首批实现关闭B。
 
 选择器读取 Git NUL 分隔变更，覆盖新增、删除、重命名和未跟踪文件。多 owner/profile 取并集。缺 base、diff 失败、共享合同或选择器变化时扩大离线范围并报告原因；不能静默跳过，也不能扩大成 live/设备任务。
 
@@ -40,4 +40,4 @@ guard 仅检查仓库受管工程导航、注册表与第一方源码规模，�
 
 ## 验收判定
 
-A 的导航与七类走读完成后可以独立提交；#21 保持打开，直至 B/C 对应实现及反例完成。平台保护未经真实设置与失败/修复 PR 验证只能报告未验证，不能勾选。#22 的交互方法与正常动效验收复用本任务路由，具体 UI 语义以 design.md 和实际 API 为准。
+A的导航与七类走读、B的核心注册/选择/执行可独立提交；#21保持打开，直至剩余专项、跨job聚合、Action固定、hooks、guard及对应反例完成。平台保护未经真实设置与失败/修复PR验证只能报告未验证，不能勾选。#22的交互方法与正常动效验收复用本任务路由，具体UI语义以design.md和实际API为准。

@@ -22,6 +22,8 @@
 
 从仓库根执行；`TASK_BASE` 替换为真实任务起点 SHA。开发依赖与各专项前置条件见 README 和对应指南。
 
+文档/设计/Go与Python tests/wheel已登记在[核心注册表](verification.yml)。可以先 `python scripts/engineering_checks.py plan --base "$TASK_BASE"` 看选择结果，再用 `run` 执行；指定检查用 `--check`。以下原命令继续可用，核心 `full` 尚不能代替未登记的专项、前端全套或其余静态检查。
+
 ```bash
 python scripts/product_docs.py --base "$TASK_BASE"
 python scripts/product_doc_diagrams.py

@@ -13,7 +13,7 @@
 | main 历史 CI | 同 SHA 13/13 成功；这是原运行结果，不表示本次又重跑 | [Actions 44230471271](https://github.com/mzydmer/deermate/actions/runs/44230471271) |
 | 公开 Alpha | `v0.1.0-alpha.1` 已公开；Worker 0.1.0a1，原 source 为 `b9f20fb75162a51102ecc53b0f9cee20d2e30aee`；无公共 OCI 镜像 | [Release](https://github.com/mzydmer/deermate/releases/tag/v0.1.0-alpha.1)、[发行收据](verification/public-alpha-release-2026-11-17.json) |
 | 托管实例 | 本轮升级尚未应用；当前本机 HTTPS/SSH 超时，控制台登录待恢复，原因未确认 | 下方恢复优先项；不把 main 或 Alpha 当作已部署 |
-| 工程指南 #21 | 已认领，第一批导航与专项规格已实现并通过本地文档检查；B/C 注册表、hooks、guard 尚未实现 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
+| 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
 
 ## 优先恢复与升级
@@ -35,6 +35,6 @@
 ## 下一步
 
 1. 恢复既有实例访问，保留数据，完成本轮 main 的托管升级与公网验收。
-2. 按 #21 A → B → C 落地工程导航、受管验证和反例；导航/七类走读已检查，继续 B。平台设置与实际效果分别记录。
+2. 按 #21 A → B → C 继续剩余专项注册、跨job聚合、Action固定、hooks和guard；导航/七类走读及核心离线入口已本地检查，最终CI需核对同SHA。平台设置与实际效果分别记录。
 3. 按 #22 选择真实交互切片，补正常动效下的快速反向、焦点、遮罩与 hit-testing；保留原 reduce/稳定截图覆盖。
 4. 完成获准的 `trace-demo` 两轮真实 Codex/ARMS 验收，保存脱敏截图，结束后撤销临时 grant。

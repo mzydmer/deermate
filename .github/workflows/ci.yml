@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -e '.[dev]'
-      - run: python scripts/design_gate.py
+      - run: python scripts/engineering_checks.py run --check design.gate --check design.tokens
       - run: python -m pytest -q tests/test_design_system.py
 
   product-docs:
@@ -62,6 +62,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -e '.[dev]'
+      - name: Check repository-owned verification dispatcher
+        run: |
+          ruff check scripts/engineering_checks.py tests/test_engineering_checks.py
+          python -m pytest -q tests/test_engineering_checks.py
       - name: Exercise offline document and diagram target guards
         run: python -m pytest -q tests/test_product_docs.py
       - name: Check product documentation and change impact
@@ -71,8 +75,7 @@ jobs:
           if [ -z "$DOCS_BASE" ] || [ "$DOCS_BASE" = "0000000000000000000000000000000000000000" ]; then
             DOCS_BASE=$(git hash-object -t tree /dev/null)
           fi
-          python scripts/product_doc_diagrams.py
-          python scripts/product_docs.py --base "$DOCS_BASE"
+          python scripts/engineering_checks.py run --base "$DOCS_BASE" --check docs.catalog --check docs.diagrams
 
   frontend-intents:
     runs-on: ubuntu-latest
@@ -163,12 +166,17 @@ jobs:
         with:
           go-version: '1.27.3'
           cache-dependency-path: backend/go.sum
-      - run: go mod verify
-      - run: go vet ./...
-      - run: go test -race ./...
+      - run: python3 scripts/engineering_checks.py run --profile full --check go.verify
+        working-directory: .
+      - run: python3 scripts/engineering_checks.py run --profile full --check go.vet
+        working-directory: .
+      - run: python3 scripts/engineering_checks.py run --profile full --check go.race
+        working-directory: .
       - name: Verify Linux-only offline Router evaluation contracts
-        run: go test -race -tags=deermate_evaluation ./internal/controlplane -run '^TestEvaluation'
-      - run: CGO_ENABLED=0 go build -trimpath ./cmd/deermate
+        run: python3 scripts/engineering_checks.py run --profile full --check go.evaluation
+        working-directory: .
+      - run: python3 scripts/engineering_checks.py run --profile full --check go.build
+        working-directory: .
 
   worker:
     strategy:
@@ -191,8 +199,8 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: PYTHONPATH=tests python tests/router_evaluation_proxy_contract.py -v
       - run: ruff check src tests deploy/testing/tokenizer_cache.py scripts/single_host_backup.py scripts/verify_single_host_restore.py scripts/deerflow_lock.py scripts/frontend_dev.py scripts/design_visual_fixture.py scripts/live_smoke.py scripts/verify_secretary.py scripts/verify_conversation.py scripts/verify_tooling.py scripts/verify_chat_sessions.py scripts/verify_personal_memory.py scripts/verify_deerflow_gateway.py scripts/ssh_demo_fixture.py scripts/demo_replay.py scripts/ack_deploy.py scripts/ack_image_smoke.py scripts/local_docker.py scripts/local_gateway.py scripts/local_container_init.py scripts/frontend_overlay.py scripts/verify_go_control.py scripts/sync_design_tokens.py scripts/single_host.py scripts/single_host_https.py scripts/prepare_continuous_fixture.py scripts/verify_continuous.py scripts/verify_continuous_load.py scripts/verify_continuous_native.py scripts/verify_continuous_rollback.py deploy/single-host/init.py frontend/motion/generate.py
-      - run: python -m pytest -q --ssh-receipt .deermate/verification/ssh-ci.json
-      - run: python -m build --wheel
+      - run: python scripts/engineering_checks.py run --profile full --check python.tests
+      - run: python scripts/engineering_checks.py run --profile full --check python.wheel
       - uses: actions/upload-artifact@v4
         with:
           name: ssh-receipt-${{ matrix.os }}-py${{ matrix.python }}
