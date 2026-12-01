@@ -22,3 +22,8 @@ artifact清单不再上传整个发行目录，8处明确7天保留期，隐藏�
 新代码验证的父提交为61c3f2a、工作树dirty=true，未伪造clean producer或线上部署。固定工具/hooks切片的最终同源CI在远端执行后另记录；此前61c3f2a的13/13成功只证明核心注册表切片。
 
 末次增加同位置但摘要不匹配的真实Git反例，guardfocused为8 passed（3.57s）；该新增测试后未重复无关全量runtime suite。真实hooks四项已包含当前精确ignore集合并通过。
+
+
+67e5855的远端run46563320693在product-docs失败：actionlint调用runner自带ShellCheck，SC2034指出既有等待循环变量未使用；本机未装该辅助程序，原本静默少检查。已保持60次上限改用计数条件循环，并将官方ShellCheck0.11.0资产摘要纳入工具登记；actionlint安装自动补依赖，运行显式指定固定路径，缺失即失败。新增嵌套归档指定成员支持，仍只提取已核验普通文件。
+
+补齐真实SC2034反例及缺辅助依赖拒绝后，固定工具的workflow lint通过，显式真实工具/核心/安装/guard专项62 passed（30.51s，无skip）。本次仅工程工具和workflow变更，未重复无关runtime全量套件；新源码仍须自己的远端CI，不以旧67失败或61成功替代。没有禁用ShellCheck、吞掉退出码或放宽断言。

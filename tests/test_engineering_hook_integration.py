@@ -40,7 +40,7 @@ def git(repo, *args, check=True):
 
 @pytest.fixture
 def enabled_repo(tmp_path, monkeypatch):
-    for name in ("actionlint", "gitleaks", "pre-commit"):
+    for name in ("actionlint", "gitleaks", "pre-commit", "shellcheck"):
         tools.verified_binary(name)
     repo = tmp_path / "repository"
     repo.mkdir()
@@ -133,7 +133,7 @@ def test_real_pre_push_rejects_failed_assertion_then_allows_corrected_push(enabl
 
 
 def test_real_actionlint_rejects_invalid_expression_and_accepts_existing_workflows(tmp_path):
-    command = tools.verified_binary("actionlint")
+    command = [sys.executable, str(Path(tools.__file__)), "run", "actionlint"]
     result = subprocess.run(command, cwd=tools.ROOT, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     bad = tmp_path / "bad.yml"
@@ -143,3 +143,17 @@ def test_real_actionlint_rejects_invalid_expression_and_accepts_existing_workflo
     )
     failed = subprocess.run([*command, str(bad)], capture_output=True, text=True, timeout=30)
     assert failed.returncode != 0
+
+
+def test_real_actionlint_bridge_requires_the_pinned_shellcheck(tmp_path):
+    bad = tmp_path / "unused.yml"
+    bad.write_text(
+        "name: fixture\non: push\njobs:\n  check:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n      - run: |\n"
+        "          for attempt in $(seq 1 2); do\n"
+        "            echo fixture\n"
+        "          done\n"
+    )
+    command = [sys.executable, str(Path(tools.__file__)), "run", "actionlint", str(bad)]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    assert result.returncode != 0 and "SC2034" in result.stdout + result.stderr

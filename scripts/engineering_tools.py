@@ -24,6 +24,7 @@ REPOSITORIES = {
     "actionlint": "rhysd/actionlint",
     "gitleaks": "gitleaks/gitleaks",
     "pre-commit": "pre-commit/pre-commit",
+    "shellcheck": "koalaman/shellcheck",
 }
 
 
@@ -78,6 +79,12 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def member_name(name, root):
+    if name == "shellcheck":
+        return "shellcheck-v" + configuration(root)["tools"][name]["version"] + "/shellcheck"
+    return name
+
+
 def verified_binary(name, root=ROOT):
     asset, _, archive, binary = location(name, root)
     if not archive.is_file() or archive.is_symlink() or digest(archive) != asset["sha256"]:
@@ -85,7 +92,7 @@ def verified_binary(name, root=ROOT):
     if name == "pre-commit":
         return [sys.executable, str(archive)]
     with tarfile.open(archive, "r:gz") as source:
-        member = source.getmember(name)
+        member = source.getmember(member_name(name, root))
         if not member.isfile() or not 0 < member.size < 64 * 1024**2:
             raise ContractError("Invalid executable in tool archive")
         expected = hashlib.sha256(source.extractfile(member).read()).hexdigest()
@@ -120,7 +127,7 @@ def install(name, root=ROOT):
         raise ContractError("Existing tool archive checksum mismatch")
     if name != "pre-commit" and not binary.exists():
         with tarfile.open(archive, "r:gz") as source:
-            member = source.getmember(name)
+            member = source.getmember(member_name(name, root))
             if not member.isfile() or not 0 < member.size < 64 * 1024**2:
                 raise ContractError("Invalid executable in tool archive")
             with binary.open("xb") as output:
@@ -140,9 +147,16 @@ def main():
         if args.action == "install":
             if args.arguments:
                 raise ContractError("Install accepts only a fixed tool name")
+            if args.name == "actionlint":
+                install("shellcheck")
             install(args.name)
         else:
-            result = subprocess.run([*verified_binary(args.name), *args.arguments], check=False)
+            extra = []
+            if args.name == "actionlint":
+                extra = ["-shellcheck=" + verified_binary("shellcheck")[0]]
+            result = subprocess.run(
+                [*verified_binary(args.name), *extra, *args.arguments], check=False
+            )
             raise SystemExit(result.returncode)
     except (OSError, ValueError, KeyError, tarfile.TarError) as error:
         reason = str(error) if isinstance(error, ContractError) else type(error).__name__

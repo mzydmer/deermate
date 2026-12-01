@@ -921,3 +921,10 @@ rulesets只读API返回空列表，经典branch protection读取403，当前保�
 剩余完整专项注册、跨job聚合、workflow信任边界自动反例与源码规模棘轮待补，#21保持打开，#22尚未实施。云端仍未升级：当前本机网络路径和登录待恢复，并需核对上次记录的11月28日实例到期情况；未新建资源、付款或修改既有云权限。见[影响与证据](change-notes/engineering-tools-hooks-2026-11-30.md)。
 
 补充：同位置但源码摘要不匹配的Git反例加入后，guard focused 8 passed；不重复归算前述全量569项。真实hooks四项在当前精确ignore集合下再次通过。浏览器复核发现Mac锁屏，云端控制台仍未操作；未据此推断实例当前状态。
+
+
+## 2026-11-30 · 收敛本机与CI的ShellCheck依赖
+
+固定工具提交67e5855的run46563320693在workflow lint失败，保留原失败。Linux runner有ShellCheck，Mac当时没有，actionlint本机少执行了辅助检查。SC2034对应既有60次就绪循环中的未使用变量，改为相同60次预算的计数条件循环；增补官方ShellCheck0.11.0及四平台资产摘要，安装actionlint会补固定依赖，桥接始终显式指定已核验路径，缺失即拒绝。
+
+新增真实同类警告与缺辅助工具反例，连同核心/安装/真实hooks/guard共62 passed（30.51s，无skip），本机完整workflow lint通过；原569项全量是此前实际运行，不重新归算新测试。新源码的CI继续核对，未合入失败提交、未部署实例、未改Mac代理或安装实际仓库hooks。

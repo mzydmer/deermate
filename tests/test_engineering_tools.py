@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
 import tarfile
 from copy import deepcopy
 from pathlib import Path
@@ -93,6 +94,22 @@ def test_symlink_executable_is_not_followed(tool_repo, tmp_path):
     with pytest.raises(tools.ContractError):
         tools.verified_binary("actionlint", root)
     assert outside.read_text() == "preserve"
+
+
+def test_actionlint_bridge_cannot_pass_without_pinned_shellcheck(tool_repo):
+    root, _, _, _ = tool_repo
+    tools.install("actionlint", root)
+    scripts = root / "scripts"
+    scripts.mkdir()
+    for name in ("engineering_tools.py", "engineering_checks.py"):
+        (scripts / name).write_bytes((tools.ROOT / "scripts" / name).read_bytes())
+    result = subprocess.run(
+        [sys.executable, str(scripts / "engineering_tools.py"), "run", "actionlint"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode != 0
 
 
 @pytest.fixture

@@ -12,9 +12,9 @@ python scripts/engineering_tools.py run actionlint
 python scripts/engineering_guard.py
 ```
 
-安装只写当前 checkout 的 `.deermate/engineering-tools/`，不修改全局 PATH、Python 环境或 Git 配置。下载前检查官方仓库和固定版本，校验完整 SHA-256/大小后才提取指定普通文件；每次运行重新核对归档和可执行文件。现有缓存被改动时失败，不能把未知二进制当作已安装版本。
+安装只写当前 checkout 的 `.deermate/engineering-tools/`，不修改全局 PATH、Python 环境或 Git 配置。actionlint安装会同时安装固定ShellCheck，运行时显式指定该二进制，缺依赖就失败，避免本机静默跳过而CI执行更多检查。下载前检查官方仓库和固定版本，校验完整SHA-256/大小后才提取指定普通文件；每次运行重新核对归档和可执行文件。
 
-工具来源为 [actionlint](https://github.com/rhysd/actionlint)、[Gitleaks](https://github.com/gitleaks/gitleaks) 和 [pre-commit](https://github.com/pre-commit/pre-commit)，许可证及上游说明沿用各自项目。仓库不分发下载的二进制。Ruff 复用既有开发依赖。
+工具来源为 [actionlint](https://github.com/rhysd/actionlint)、[ShellCheck](https://github.com/koalaman/shellcheck)、[Gitleaks](https://github.com/gitleaks/gitleaks)和[pre-commit](https://github.com/pre-commit/pre-commit)，许可证及上游说明沿用各自项目。仓库不分发下载的二进制，Ruff复用既有开发依赖。
 
 ## 先检查，再选择是否安装 hooks
 

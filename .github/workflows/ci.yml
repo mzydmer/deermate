@@ -142,7 +142,7 @@ jobs:
           (cd backend && CGO_ENABLED=0 go build -o ../.deermate/frontend-ui/control ./cmd/deermate)
           python scripts/design_visual_fixture.py --frontend .deermate/frontend-ui/frontend --control .deermate/frontend-ui/control --work-dir .deermate/frontend-ui/fixture > .deermate/frontend-ui/fixture.log 2>&1 &
           echo $! > .deermate/frontend-ui/fixture.pid
-          for attempt in $(seq 1 60); do
+          for ((attempt=0; attempt<60; attempt++)); do
             if curl -fsS --max-time 2 http://127.0.0.1:3300/__visual-fixture > /dev/null 2>&1; then exit 0; fi
             sleep 1
           done
