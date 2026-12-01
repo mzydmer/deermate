@@ -4,7 +4,7 @@
 
 维护责任：变更提交者更新受影响路由和验证证据，仓库维护者 `mzydmer` 审阅跨模块与工程接口变化。模块 owner 指代码职责，不代表存在额外团队或权限。
 
-当前落地范围是 Issue [#21](https://github.com/mzydmer/deermate/issues/21) 的导航和首批核心离线验证入口。[注册表](verification.yml)已登记文档、设计、Go 与 Python tests/wheel；其余专项、hooks、源码规模检查与平台保护的验收见[实施规格](../specs/engineering-verification.md)。不能把核心检查通过当作全部专项已验收。
+当前落地范围是 Issue [#21](https://github.com/mzydmer/deermate/issues/21) 的导航、首批核心离线入口及[固定工具/可选hooks](TOOLS.md)。[注册表](verification.yml)登记文档、设计、Go、Python tests/wheel与工程guard；其余专项、源码规模检查、跨job聚合和平台保护继续按[实施规格](../specs/engineering-verification.md)验收。核心检查通过不能替代全部专项。
 
 ## 开始一个任务
 
@@ -54,7 +54,7 @@ Go、文档/设计和 Python tests/wheel 的既有 CI 配置已改为调用同�
 | 层级 | owner / 触发点 | 阻断与提醒 | 生效证据与当前范围 |
 | --- | --- | --- | --- |
 | 文档约定 | 提交者 / 每项变更 | 需求、边界和文档影响必须说明；资料 aging 是提醒 | AGENTS、文档策略与 PR 模板已存在；规则文字不会自动执行 Git 检查 |
-| 本地 hooks | checkout 的使用者 / 本地 commit、push | 以后按 opt-in 配置快速检查；不得静默改暂存区 | 尚未提供仓库统一 hooks；个人全局 hooks 不是公共项目能力 |
+| 本地 hooks | checkout 的使用者 / 本地 commit、push | 可选staged Gitleaks/Ruff及核心quick；不得静默改暂存区 | [配置与安装器](TOOLS.md)已提供；真实隔离测试通过，实际项目尚未安装，个人全局hooks不冒充公共能力 |
 | CI | workflow 维护者 / push、PR | 原 Go/Python/UI/文档/集成检查，核心入口的汇总拒绝失败/缺失 | [CI 源码](../../.github/workflows/ci.yml)及同 SHA Actions 结果；跨job聚合尚未新增，`aa98969` 的13项成功属于历史证据 |
 | 合并保护 | 仓库维护者 / GitHub 合并 | required checks 与 bypass 由平台设置决定 | 2026-11-30只读API返回rulesets空列表，经典branch protection读取403，当前保护未能完整核验；未修改平台设置 |
 

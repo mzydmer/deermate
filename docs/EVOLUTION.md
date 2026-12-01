@@ -908,3 +908,16 @@ PR19最终d944857的13项CI与Linux候选通过，独立评审合入main `b9f20f
 37项真实Git/子进程/CLI回归通过，核心quick五项实际通过；受管入口完整Python为551 passed / 13 skipped（117.53s）与一条既有上游提示，wheel隔离构建成功。初次Ruff导入/行宽修正后通过；最终结构化拒绝原因的小改动复验37项和Ruff通过，不重跑无关runtime套件。保留13个CI job与原双平台/前端/Gateway/镜像/恢复，没有按路径减少覆盖。新Go入口因本机PATH缺工具待实际同SHA CI，远端导航提交8a0b8cf的绿灯不当作本实现绿灯。
 
 rulesets只读API返回空列表，经典branch protection读取403，当前保护未完整核验且未修改。剩余专项注册、跨job聚合、Action固定、hooks/规模guard及平台实测仍待实施，#21保持打开，#22尚未开始。见[影响与验证记录](change-notes/engineering-core-checks-2026-11-30.md)。云端恢复、升级与真实Codex/ARMS待办不变。
+
+
+## 2026-11-30 · 固定工具、可选hooks与可证明的扫描例外（#21分批）
+
+核心注册表61c3f2a的13项CI全部成功后已核对并快进远端main。随后按官方ref固定7个Action的47处引用，核对元数据入口与原workflow权限；三个工程工具从官方Release按完整资产SHA/大小安装到本checkout私有目录，每次运行核验缓存和二进制，不改全局环境。增加opt-in hooks审计/安装器及真实隔离提交/本地bare push验收；实际项目只读audit为default/无目标hook/installed=false。
+
+4项真实工具验收与11项安装/篡改/来源/已有hook保护反例通过，新增7项导航/历史摘要guard反例通过。全量Python569 passed / 17 skipped、既有提示1条（116.26s），核心quick六项通过，其中55工程测试通过、4项opt-in另验。初次Ruff导入/行宽问题修正后通过，保留实际失败；旧13项CI不冒充本切片CI。
+
+全Git历史首轮161 commits报告28条generic-api-key，全部为公开收据的源码SHA-256。逐条读取原提交JSON与文件重算一致后，仅登记具体commit/file/rule/line；guard阻止不匹配/未经证明的ignore，无目录或规则级allowlist。复验全历史和实际staged diff均无新发现。原报告redact私存，历史收据/producer不修改。artifact改明确文件/有限扩展清单及7天保留，Dependabot仅为真实Actions/Python/Go manifest提PR，CODEOWNERS仅原维护者；不代表平台保护已启用。
+
+剩余完整专项注册、跨job聚合、workflow信任边界自动反例与源码规模棘轮待补，#21保持打开，#22尚未实施。云端仍未升级：当前本机网络路径和登录待恢复，并需核对上次记录的11月28日实例到期情况；未新建资源、付款或修改既有云权限。见[影响与证据](change-notes/engineering-tools-hooks-2026-11-30.md)。
+
+补充：同位置但源码摘要不匹配的Git反例加入后，guard focused 8 passed；不重复归算前述全量569项。真实hooks四项在当前精确ignore集合下再次通过。浏览器复核发现Mac锁屏，云端控制台仍未操作；未据此推断实例当前状态。

@@ -29,14 +29,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
@@ -65,10 +65,17 @@ jobs:
       - name: Verify the actual Linux application becomes ready without execution
         run: |
           python scripts/verify_release_workspace.py --images-config .deermate/ack/config.yaml --work-dir .deermate/release/workspace --receipt .deermate/release/candidate/workspace-smoke.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: alpha-candidate-${{ github.event.pull_request.head.sha || github.sha }}
-          path: .deermate/release/candidate/
+          retention-days: 7
+          path: |
+            .deermate/release/candidate/deermate-*.whl
+            .deermate/release/candidate/deermate-*.tar.gz
+            .deermate/release/candidate/manifest.json
+            .deermate/release/candidate/SHA256SUMS
+            .deermate/release/candidate/install-smoke.json
+            .deermate/release/candidate/workspace-smoke.json
           include-hidden-files: true
           if-no-files-found: error
 
@@ -80,10 +87,10 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - run: python -m pip install -e '.[deploy]'
@@ -92,7 +99,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/release_publish.py find-candidate --directory .deermate/release/final --tag "$GITHUB_REF_NAME"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: alpha-candidate-${{ github.sha }}
           path: .deermate/release/candidate
@@ -110,9 +117,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/release_publish.py publish --directory .deermate/release/final --tag "$GITHUB_REF_NAME"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: alpha-publication-${{ github.sha }}
-          path: .deermate/release/final/
+          retention-days: 7
+          include-hidden-files: true
+          path: |
+            .deermate/release/final/manifest.json
+            .deermate/release/final/SHA256SUMS
           if-no-files-found: ignore

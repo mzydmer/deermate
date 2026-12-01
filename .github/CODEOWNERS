@@ -1,0 +1,9 @@
+# Ownership metadata; required reviews are a separate GitHub setting.
+/.github/ @mzydmer
+/deploy/ @mzydmer
+/docs/engineering/ @mzydmer
+/docs/security.md @mzydmer
+/docs/agent-authorizations.md @mzydmer
+/backend/internal/controlplane/authorizations* @mzydmer
+/scripts/engineering_*.py @mzydmer
+/scripts/deerflow_lock.py @mzydmer

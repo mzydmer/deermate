@@ -1,0 +1,25 @@
+minimum_pre_commit_version: '4.7.0'
+default_install_hook_types: [pre-commit, pre-push]
+fail_fast: true
+repos:
+  - repo: local
+    hooks:
+      - id: deermate-secrets
+        name: Pinned Gitleaks on staged changes
+        language: system
+        entry: python scripts/engineering_tools.py run gitleaks git --pre-commit --staged --redact --no-banner --ignore-gitleaks-allow --config .gitleaks.toml --timeout 60
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: deermate-ruff
+        name: Existing Ruff checks
+        language: system
+        entry: python -m ruff check
+        types: [python]
+        stages: [pre-commit]
+      - id: deermate-core-quick
+        name: Repository-owned offline quick checks
+        language: system
+        entry: python scripts/engineering_checks.py run
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

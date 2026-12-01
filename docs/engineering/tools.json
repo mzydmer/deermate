@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "verified_on": "2026-11-30",
+  "actions": {
+    "actions/checkout": {
+      "tag": "v4",
+      "commit": "11d5960a326750d5838078e36cf38b85af677262",
+      "source": "https://api.github.com/repos/actions/checkout/git/ref/tags/v4"
+    },
+    "actions/setup-python": {
+      "tag": "v5",
+      "commit": "a26af69be951a213d495a4c3e4e4022e16d87065",
+      "source": "https://api.github.com/repos/actions/setup-python/git/ref/tags/v5"
+    },
+    "actions/setup-go": {
+      "tag": "v5",
+      "commit": "40f1582b2485089dde7abd97c1529aa768e1baff",
+      "source": "https://api.github.com/repos/actions/setup-go/git/ref/tags/v5"
+    },
+    "actions/setup-node": {
+      "tag": "v4",
+      "commit": "49933ea5288caeca8642d1e84afbd3f7d6820020",
+      "source": "https://api.github.com/repos/actions/setup-node/git/ref/tags/v4"
+    },
+    "actions/upload-artifact": {
+      "tag": "v4",
+      "commit": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "source": "https://api.github.com/repos/actions/upload-artifact/git/ref/tags/v4"
+    },
+    "actions/download-artifact": {
+      "tag": "v4",
+      "commit": "d3f86a106a0bac45b974a628896c90dbdf5c8093",
+      "source": "https://api.github.com/repos/actions/download-artifact/git/ref/tags/v4"
+    },
+    "pnpm/action-setup": {
+      "tag": "v4",
+      "commit": "b906affcce14559ad1aafd4ab0e942779e9f58b1",
+      "source": "https://api.github.com/repos/pnpm/action-setup/git/ref/tags/v4"
+    }
+  },
+  "tools": {
+    "actionlint": {
+      "repository": "rhysd/actionlint",
+      "version": "1.7.12",
+      "release": "https://github.com/rhysd/actionlint/releases/tag/v1.7.12",
+      "assets": {
+        "darwin-amd64": {
+          "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_amd64.tar.gz",
+          "sha256": "5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644",
+          "bytes": 2355828
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_arm64.tar.gz",
+          "sha256": "aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f",
+          "bytes": 2164202
+        },
+        "linux-amd64": {
+          "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz",
+          "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+          "bytes": 2353908
+        },
+        "linux-arm64": {
+          "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz",
+          "sha256": "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6",
+          "bytes": 2111482
+        }
+      }
+    },
+    "gitleaks": {
+      "repository": "gitleaks/gitleaks",
+      "version": "8.30.1",
+      "release": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
+      "assets": {
+        "darwin-amd64": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz",
+          "sha256": "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+          "bytes": 8359235
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
+          "sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+          "bytes": 7897593
+        },
+        "linux-amd64": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+          "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+          "bytes": 8230402
+        },
+        "linux-arm64": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+          "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+          "bytes": 7601421
+        }
+      }
+    },
+    "pre-commit": {
+      "repository": "pre-commit/pre-commit",
+      "version": "4.7.0",
+      "release": "https://github.com/pre-commit/pre-commit/releases/tag/v4.7.0",
+      "assets": {
+        "any": {
+          "url": "https://github.com/pre-commit/pre-commit/releases/download/v4.7.0/pre-commit-4.7.0.pyz",
+          "sha256": "393488513aed286d7a5a978a1fe79b2f5a8802927242a2d241ff10c1a8e8c885",
+          "bytes": 7631227
+        }
+      }
+    }
+  }
+}

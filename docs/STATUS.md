@@ -6,14 +6,14 @@
 
 | 范围 | 实际状态 | 可复核来源 |
 | --- | --- | --- |
-| 运行时代码 | main `aa9896968367ec192fb07f95813e073b3d7e716a`；Go 控制/认证/API，Python DeerFlow/Worker/MCP/SSH，受管 React overlay | [SPEC](SPEC.md)、[架构](architecture.md)、[唯一上游锁](../deploy/deerflow.lock) |
+| 运行时功能基线 | `aa9896968367ec192fb07f95813e073b3d7e716a`；后续工程提交未改变Go控制/认证/API、Python DeerFlow/Worker/MCP/SSH或React产品行为 | [SPEC](SPEC.md)、[架构](architecture.md)、[唯一上游锁](../deploy/deerflow.lock) |
 | #1–9 旧问题 | 已关闭；后续修复不重复合并旧 issues worktree | GitHub Issues/已合并 PR；详细范围见历史 STATUS |
 | 记忆/授权写竞争 | writer intent 修复已合入 main；42 项实际 API 冷恢复与 Go race 有留存证据 | [修复说明](change-notes/memory-write-confirmation-2026-11-17.md)、[恢复收据](verification/memory-authorization-restore-2026-11-17.json) |
 | 前端安全维护 | 受管 Next 16.4.6 与相应依赖已固定，DeerFlow SHA 不变 | [变更说明](change-notes/frontend-security-2026-11-17.md)、[版本规范](deerflow-version.md) |
 | main 历史 CI | 同 SHA 13/13 成功；这是原运行结果，不表示本次又重跑 | [Actions 44230471271](https://github.com/mzydmer/deermate/actions/runs/44230471271) |
 | 公开 Alpha | `v0.1.0-alpha.1` 已公开；Worker 0.1.0a1，原 source 为 `b9f20fb75162a51102ecc53b0f9cee20d2e30aee`；无公共 OCI 镜像 | [Release](https://github.com/mzydmer/deermate/releases/tag/v0.1.0-alpha.1)、[发行收据](verification/public-alpha-release-2026-11-17.json) |
 | 托管实例 | 本轮升级尚未应用；当前本机 HTTPS/SSH 超时，控制台登录待恢复，原因未确认 | 下方恢复优先项；不把 main 或 Alpha 当作已部署 |
-| 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
+| 工程指南 #21 | 导航及核心入口已合入main `61c3f2a`，同SHA13项CI成功；工具固定/可选hooks/导航与摘要guard已本地验收，最终同源CI另核对 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[工具说明](engineering/TOOLS.md)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
 
 ## 优先恢复与升级
@@ -35,6 +35,6 @@
 ## 下一步
 
 1. 恢复既有实例访问，保留数据，完成本轮 main 的托管升级与公网验收。
-2. 按 #21 A → B → C 继续剩余专项注册、跨job聚合、Action固定、hooks和guard；导航/七类走读及核心离线入口已本地检查，最终CI需核对同SHA。平台设置与实际效果分别记录。
+2. 按 #21 A → B → C 继续剩余专项注册、跨job聚合、完整workflow信任边界与源码规模棘轮；固定工具/hooks/导航和摘要guard的本地结果已记录，最终CI需核对同SHA。平台设置与实际效果分别记录。
 3. 按 #22 选择真实交互切片，补正常动效下的快速反向、焦点、遮罩与 hit-testing；保留原 reduce/稳定截图覆盖。
 4. 完成获准的 `trace-demo` 两轮真实 Codex/ARMS 验收，保存脱敏截图，结束后撤销临时 grant。

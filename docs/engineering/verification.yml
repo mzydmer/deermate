@@ -4,7 +4,7 @@ owners:
   design: [design.md, frontend/**, backend/internal/controlplane/**, scripts/*design*, scripts/sync_design_tokens.py]
   go: [backend/**]
   python: [src/**, tests/**, scripts/**, deploy/**, pyproject.toml]
-shared: [.github/**, docs/engineering/**, scripts/engineering_checks.py, tests/test_engineering_checks.py, pyproject.toml, deploy/deerflow.lock]
+shared: [.github/**, docs/engineering/**, scripts/engineering_*.py, tests/test_engineering_*.py, pyproject.toml, deploy/deerflow.lock]
 checks:
   - id: docs.catalog
     owner: docs
@@ -109,9 +109,18 @@ checks:
   - id: engineering.tests
     owner: python
     profiles: [quick, full]
-    command: ['{python}', -m, pytest, -q, tests/test_engineering_checks.py]
+    command: ['{python}', -m, pytest, -q, tests/test_engineering_checks.py, tests/test_engineering_tools.py, tests/test_engineering_hook_integration.py, tests/test_engineering_guard.py]
     cwd: .
     dependencies: []
     cost: offline
     timeout: 120
     receipt: .deermate/verification/engineering/engineering.tests.json
+  - id: engineering.guard
+    owner: python
+    profiles: [quick, full]
+    command: ['{python}', scripts/engineering_guard.py]
+    cwd: .
+    dependencies: [git]
+    cost: offline
+    timeout: 60
+    receipt: .deermate/verification/engineering/engineering.guard.json

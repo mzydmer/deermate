@@ -1,0 +1,4 @@
+title = "DeerMate default secret detection"
+
+[extend]
+useDefault = true
