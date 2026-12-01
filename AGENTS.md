@@ -6,6 +6,7 @@ This is the repository entry point for coding agents. Keep project knowledge in 
 
 1. Read [current status](docs/STATUS.md) for the implementation baseline, delivery state, evidence, and next task.
    Read [documentation policy](docs/DOCUMENTATION_POLICY.md) for every change. This is a mandatory part of implementation and handoff, including changes that ultimately need no customer-facing prose update.
+   Then choose the smallest relevant context and verification scope from [task routes](docs/engineering/ROUTES.md). The [engineering guide](docs/engineering/README.md) links existing owners and tools; it does not grant external access or replace this file's invariants.
 2. Read the relevant requirements in [SPEC.md](docs/SPEC.md). Requirement IDs are stable.
 3. Read [architecture](docs/architecture.md), [security boundaries](docs/security.md), and the relevant [decisions](docs/decisions/README.md).
 4. Read the relevant source and tests. Check `git status`, the active branch, and recent commits before editing. A milestone or checkbox is not a substitute for implementation evidence.
