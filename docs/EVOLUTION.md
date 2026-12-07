@@ -914,3 +914,7 @@ rulesets只读API返回空列表，经典branch protection读取403，当前保�
 应用户要求为中英文 README 的观看与 `Download MP4` 入口升级科技感与 AI 产品市场叙事：新增确定性渲染场景 `scripts/readme_showcase.html` 与渲染脚本 `scripts/render_readme_showcase.py`，采用 `design.md` 暗黑空间与蓝青/紫粉光效体系、3D 透视网格与多层控制核演绎六幕叙事（私人 AI 唤醒、目标接纳与边界门禁、异步双轨并行、云端到本机及断线无缝续接、可控记忆遗忘屏障与独立验证证据、开源收束），导出 30 秒 `1280×720` 24fps H.264 视频 [deermate-showcase.mp4](assets/readme/deermate-showcase.mp4) 与 6 秒预览图 [deermate-showcase-preview.gif](assets/readme/deermate-showcase-preview.gif)。
 
 中英文 README 已切换为新概念片与下载链接，并在片内及正文明确标注 `PRODUCT CONCEPT · ILLUSTRATIVE FLOW`，保留原 22 秒真实界面录屏 [workspace-tour.mp4](assets/readme/workspace-tour.mp4) 与对应收据不变；不修改工作台运行代码、权限或线上实例，不虚构实时日志、测试通过数或未实现接入。验证见[渲染收据](verification/readme-showcase-2026-12-06.json)与[影响说明](change-notes/readme-showcase-2026-12-06.md)。
+
+## 2026-12-06 · 中英文 README 结构与视觉全面改版
+
+紧接概念片升级对 [README.md](../README.md) 与 [README.zh-CN.md](../README.zh-CN.md) 完成整体改版：顶部升级为适配 GitHub 深浅色模式的 V3-C 跃动暖色智能眼镜小鹿与 AI 对话星火徽标 [deermark-dark.png](assets/readme/deermark-dark.png) / [deermark-light.png](assets/readme/deermark-light.png)（并附方形头像 [deermark-avatar.png](assets/readme/deermark-avatar.png)）与 30 秒产品概念片主视觉；新增「为什么选择 DeerMate」四象限核心能力与架构对比表；保留本地真实工作台截图、390px 手机视图与 22 秒真机录屏折叠区（移除截图下冗余斜体图注）；采用暗色系统架构图 [architecture.png](assets/readme/architecture.png)（复用已验证的 `docs/prd/assets/readme-tech-v3/architecture.png`）；完整保留 `v0.1.0-alpha.1` 安装与预检命令、HTTPS/SSH 边界、Router 离线 36+6 实事口径及现有引用锚点（`#research`、`#研究方向`）。仅改动仓库入口文档与静态展示资产，无运行时代码或产品指南变更，见[影响记录](change-notes/readme-overhaul-2026-12-06.md)。

@@ -6,6 +6,8 @@ The README pairs a **30-second product concept showcase** with real screenshots 
 
 | Asset | Contents |
 | --- | --- |
+| [deermark-dark.png](assets/readme/deermark-dark.png) / [deermark-light.png](assets/readme/deermark-light.png) / [deermark-avatar.png](assets/readme/deermark-avatar.png) | Adaptive dark/light README header emblems and full-bleed square avatar featuring the leaping warm-toned DeerMate smart-glasses fawn mascot with a glowing AI chat-spark bubble. |
+| [architecture.png](assets/readme/architecture.png) | Promoted system topology visual from [README v3 design assets](prd/assets/readme-tech-v3/architecture.png) showing Go admission, DeerFlow Router, local Python Worker/Codex, DeerMem, work evidence, and clearly separated planned adapters. |
 | [workspace.png](assets/readme/workspace.png) | Actual desktop assistant home, with the recent-items section collapsed using its normal control. |
 | [memory-mobile.png](assets/readme/memory-mobile.png) | Actual memory page at a 390px viewport. |
 | [deermate-showcase.mp4](assets/readme/deermate-showcase.mp4) | 30-second, 1280×720 24fps silent H.264 product concept film illustrating DeerMate's AI workflow, control boundaries, local Codex handoff, memory controls, and evidence receipts. |
