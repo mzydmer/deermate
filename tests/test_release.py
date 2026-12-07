@@ -64,6 +64,7 @@ def api_shape(revision):
     # Real REST run/job shapes, deliberately not a prebuilt proof dictionary.
     run = {
         "id": 1234,
+        "head_branch": "main",
         "head_sha": revision,
         "status": "completed",
         "conclusion": "success",
@@ -99,11 +100,15 @@ def test_actual_api_proof_shape_is_shared_by_prepare_and_publish(
     assert calls
 
 
-@pytest.mark.parametrize("change", ["wrong_sha", "failed_job", "missing_job", "cancelled_run"])
+@pytest.mark.parametrize(
+    "change", ["wrong_sha", "wrong_branch", "failed_job", "missing_job", "cancelled_run"]
+)
 def test_ci_cannot_be_inferred_from_a_run_id(change):
     run, jobs = api_shape("a" * 40)
     if change == "wrong_sha":
         run["head_sha"] = "b" * 40
+    elif change == "wrong_branch":
+        run["head_branch"] = "feature"
     elif change == "failed_job":
         jobs[0]["conclusion"] = "failure"
     elif change == "missing_job":

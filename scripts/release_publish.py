@@ -64,6 +64,7 @@ def validate_ci(run, jobs, revision):
         and run["status"] == "completed"
         and run["conclusion"] == "success"
         and run["event"] == "push"
+        and run["head_branch"] == "main"
         and run["path"] == ".github/workflows/ci.yml"
     ):
         raise ValueError("CI must be a successful push run for this exact source SHA")
@@ -84,7 +85,7 @@ def successful_ci(revision, run_id=None):
     if run_id is None:
         runs = api(
             "GET",
-            "/actions/workflows/ci.yml/runs?head_sha=" + revision + "&event=push&per_page=100",
+            f"/actions/workflows/ci.yml/runs?head_sha={revision}&event=push&branch=main&per_page=100",
         )["workflow_runs"]
     else:
         runs = [api("GET", f"/actions/runs/{run_id}")]
