@@ -47,3 +47,8 @@ def apply(frontend: Path):
         shutil.copyfile(file, target)
     scene = ROOT / "frontend/motion/public/projects/deermate/scene-1/lottie.json"
     shutil.copyfile(scene, frontend / "public/deermate/secretary.json")
+    showcase = ROOT / "docs/assets/readme/deermate-showcase.mp4"
+    if showcase.is_file():
+        media_dir = frontend / "public/deermate/media"
+        media_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(showcase, media_dir / "deermate-showcase.mp4")

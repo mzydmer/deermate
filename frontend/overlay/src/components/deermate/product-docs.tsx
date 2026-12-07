@@ -116,6 +116,9 @@ export function DocsShell({ children }: { children: React.ReactNode }) {
           data-testid="docs-header-actions"
           className="dm-docs-header-actions"
         >
+          <Link data-testid="docs-root-home" href="/">
+            <ArrowLeft size={15} /> 首页
+          </Link>
           <Button
             variant="secondary"
             type="button"

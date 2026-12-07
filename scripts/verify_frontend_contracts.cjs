@@ -222,6 +222,7 @@ assert(
         });
         const meta = { width, theme };
         for (const [name, route] of [
+          ["landing", "/"],
           ["home", "/workspace"],
           ["work", "/workspace/work"],
           ["memory", "/workspace/memory"],
@@ -253,6 +254,25 @@ assert(
                   has_more: false,
                   next_before_seq: null,
                 });
+              }
+              if (name === "landing") {
+                await page.getByTestId("landing-hero-h1").waitFor();
+                assert.equal(
+                  await page.evaluate(() =>
+                    document.documentElement.classList.contains("dark"),
+                  ),
+                  theme === "dark",
+                  "landing theme class must match selected theme",
+                );
+                assert.equal(
+                  await page.locator("#quickstart").count(),
+                  0,
+                  "quickstart command box must not appear on landing",
+                );
+                assert(
+                  (await page.locator("#showcase video").count()) === 1,
+                  "landing showcase video missing",
+                );
               }
               if (name === "home")
                 await page.getByTestId("message-input").waitFor();
@@ -581,6 +601,46 @@ assert(
               );
             assert(moving.length > 0);
             assert(moving.every((v) => v === "none"));
+          },
+          meta,
+        );
+        await check(
+          "landing_interactions",
+          page,
+          async () => {
+            await page.goto(base + "/");
+            const playBtn = page.getByTestId("showcase-play-btn");
+            await playBtn.waitFor();
+            await playBtn.click();
+            await page.getByRole("dialog").waitFor();
+            await page.keyboard.press("Escape");
+            await page.getByRole("dialog").waitFor({ state: "hidden" });
+            await waitForFocus(page, playBtn);
+
+            await page.getByRole("tab", { name: "Recovery" }).click();
+            assert(
+              (await page.getByTestId("workflow-tab-desc").textContent()).includes(
+                "operation_id",
+              ),
+              "landing workflow tab switch failed",
+            );
+
+            await page.getByTestId("arch-node-btn-worker").click();
+            assert(
+              (await page.getByTestId("arch-node-spec").textContent()).includes(
+                "Python Worker",
+              ),
+              "landing architecture node selection failed",
+            );
+
+            assert.equal(
+              await page.getByTestId("closing-start-btn").getAttribute("href"),
+              "/workspace",
+            );
+            assert.equal(
+              await page.getByTestId("closing-docs-btn").getAttribute("href"),
+              "/docs",
+            );
           },
           meta,
         );

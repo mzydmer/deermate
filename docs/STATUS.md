@@ -1,6 +1,6 @@
 # 当前开发状态与 Agent 接续
 
-最后核对：2026-11-30（用户时区）。维护入口见 [AGENTS](../AGENTS.md)、[任务路由](engineering/ROUTES.md)和[文档策略](DOCUMENTATION_POLICY.md)。历史详情保留在 [EVOLUTION](EVOLUTION.md)、原收据与[本次整理前的完整 STATUS](https://github.com/mzydmer/deermate/blob/aa9896968367ec192fb07f95813e073b3d7e716a/docs/STATUS.md)，不重新归属 producer 或删除失败样本。
+最后核对：2026-12-07（用户时区）。维护入口见 [AGENTS](../AGENTS.md)、[任务路由](engineering/ROUTES.md)和[文档策略](DOCUMENTATION_POLICY.md)。历史详情保留在 [EVOLUTION](EVOLUTION.md)、原收据与[本次整理前的完整 STATUS](https://github.com/mzydmer/deermate/blob/aa9896968367ec192fb07f95813e073b3d7e716a/docs/STATUS.md)，不重新归属 producer 或删除失败样本。
 
 ## 当前基线与交付
 
@@ -15,6 +15,7 @@
 | 托管实例 | 本轮升级尚未应用；当前本机 HTTPS/SSH 超时，控制台登录待恢复，原因未确认 | 下方恢复优先项；不把 main 或 Alpha 当作已部署 |
 | 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
+| 公开产品首页（/） | 极简科技风公开首页、V3-C 品牌徽标、30 秒概念片弹窗、工作流与五节点架构交互、双 CTA 尾屏、`/login` 与 `/docs` 回首页入口及浅深色 `theme-provider` 已在本地实现并完成离线单测与五宽双主题合成浏览器核验；尚未部署到托管实例 | [首页实现](../frontend/overlay/src/components/deermate/patterns/landing-page.tsx)、[主题覆盖](../frontend/overlay/src/components/theme-provider.tsx)、[design](../design.md) |
 
 ## 优先恢复与升级
 

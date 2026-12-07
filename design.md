@@ -903,3 +903,6 @@ hover使用配方状态，active按下反馈与持久selected区分。focus-visi
 组件层补充（ADR 0018）：primitives 包装既有原语，features/routes 只组合组件和结构布局；语义 utility 由 YAML 生成。样式预算为 implementation.cssBudgetLines，迁移完成后删除 deermate.css；交互样式只属于 ui/patterns，文档 prose 独立。状态经 status.ts，文案来自 DeerMate 字典。
 
 圆形发送操作仅用于 app-composer-send；其余普通产品按钮仍为 rounded.md。ui/utils 的字号分类注册表同样由 YAML 生成，避免样式合并器把字号误当作文字颜色。
+
+公开根路径 `/` 着陆页直接组合既有 primitives 与 `patterns/landing.css`（保持在既有 `cssBudgetLines` 上限内），全部表面、排版、间距与圆角来自 `--ds-*` token，粒子画布与视频自动播放遵守 `prefers-reduced-motion: reduce`，品牌图标切换采用 `.dm-logo-light` / `.dm-logo-dark`；不混入受保护工作台。
+

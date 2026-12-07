@@ -8,10 +8,16 @@ export function MotionTabs({
   items,
   value,
   onChange,
+  label = "Task status",
+  panelId = "dm-task-panel",
+  idPrefix = "dm-tab",
 }: {
   items: { id: string; label: string }[];
   value: string;
   onChange: (id: string) => void;
+  label?: string;
+  panelId?: string;
+  idPrefix?: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
@@ -42,7 +48,7 @@ export function MotionTabs({
     <div
       className="t-tabs relative inline-flex items-center gap-1 rounded-ds-md bg-canvas-soft-2 p-1"
       role="tablist"
-      aria-label="Task status"
+      aria-label={label}
       ref={bar}
     >
       <span
@@ -59,8 +65,8 @@ export function MotionTabs({
           className="t-tab relative z-10 border-0 bg-transparent text-body"
           role="tab"
           aria-selected={value === item.id}
-          aria-controls="dm-task-panel"
-          id={`dm-tab-${item.id}`}
+          aria-controls={panelId}
+          id={`${idPrefix}-${item.id}`}
           tabIndex={value === item.id ? 0 : -1}
           onClick={() => onChange(item.id)}
           onKeyDown={(event) => {

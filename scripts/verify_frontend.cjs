@@ -97,14 +97,14 @@ async function main() {
     );
     checks.push("design_neutral_theme_and_shared_sans_typography");
     assert.equal(
-      new URL((await page.request.get(base + "/")).url()).pathname,
-      "/workspace",
+      (await page.request.get(base + "/")).status(),
+      200,
     );
     assert.equal(
       (await page.request.get(base + "/api/mcp/config")).status(),
       200,
     );
-    checks.push("private_default_entry_and_managed_mcp_configuration");
+    checks.push("public_landing_entry_and_managed_mcp_configuration");
     await page.screenshot({
       path: path.join(output, "workspace.png"),
       fullPage: true,

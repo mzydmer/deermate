@@ -43,6 +43,33 @@ export function DeerMark({ className = "" }: { className?: string }) {
   );
 }
 
+export function BrandMarkImage({
+  size = 28,
+  className = "",
+}: {
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <>
+      <img
+        src="/deermate/brand/deermark-light.webp"
+        alt="DeerMate"
+        width={size}
+        height={size}
+        className={`dm-logo-light ${className}`.trim()}
+      />
+      <img
+        src="/deermate/brand/deermark-dark.webp"
+        alt="DeerMate"
+        width={size}
+        height={size}
+        className={`dm-logo-dark ${className}`.trim()}
+      />
+    </>
+  );
+}
+
 export function BrandMotion({ className = "" }: { className?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);

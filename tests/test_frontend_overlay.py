@@ -59,3 +59,14 @@ def test_overlay_rejects_symlink_to_outside_source(tmp_path, monkeypatch):
         overlay.apply(frontend)
     assert (frontend / "auth.tsx").read_text() == "original upstream"
     assert not (frontend / "leak.txt").exists()
+
+
+def test_overlay_copies_showcase_video_when_present(tmp_path, monkeypatch):
+    root, frontend = fixture(tmp_path, monkeypatch)
+    media = root / "docs/assets/readme"
+    media.mkdir(parents=True)
+    (media / "deermate-showcase.mp4").write_bytes(b"mp4-fixture")
+    overlay.apply(frontend)
+    assert (
+        frontend / "public/deermate/media/deermate-showcase.mp4"
+    ).read_bytes() == b"mp4-fixture"

@@ -4,7 +4,7 @@
     "group": "guide",
     "title": "认识 DeerMate",
     "description": "了解工作台、秘书与执行 Agent 的分工，选择你的第一条使用路径。",
-    "updated": "2026-11-16",
+    "updated": "2026-12-07",
     "status": "Alpha",
     "sources": [
       "docs/STATUS.md",
@@ -23,7 +23,9 @@
       "docs/specs/product-documentation.md",
       "docs/verification/repository-doc-links-2026-11-16.json",
       "releases/alpha-notes.md",
-      "docs/verification/public-alpha-release-2026-11-17.json"
+      "docs/verification/public-alpha-release-2026-11-17.json",
+      "frontend/overlay/src/app/page.tsx",
+      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx"
     ]
   },
   {
@@ -31,7 +33,7 @@
     "group": "guide",
     "title": "开始第一项工作",
     "description": "从交代目标，到检查结果与继续追问。",
-    "updated": "2026-11-16",
+    "updated": "2026-12-07",
     "status": "使用指南",
     "sources": [
       "docs/chat-sessions.md",
@@ -47,7 +49,9 @@
       "scripts/product_docs.py",
       "docs/DOCUMENTATION_POLICY.md",
       "docs/specs/product-documentation.md",
-      "docs/verification/repository-doc-links-2026-11-16.json"
+      "docs/verification/repository-doc-links-2026-11-16.json",
+      "frontend/overlay/src/app/page.tsx",
+      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx"
     ]
   },
   {
@@ -341,7 +345,7 @@
     "group": "changelog",
     "title": "变更日志",
     "description": "查看产品变化、启用条件和交付范围。",
-    "updated": "2026-11-17",
+    "updated": "2026-12-07",
     "status": "持续更新",
     "sources": [
       "docs/EVOLUTION.md",
@@ -433,7 +437,9 @@
       ".github/workflows/alpha-release-body.yml",
       "tests/test_release_body.py",
       "docs/change-notes/memory-write-confirmation-2026-11-17.md",
-      "docs/change-notes/frontend-security-2026-11-17.md"
+      "docs/change-notes/frontend-security-2026-11-17.md",
+      "frontend/overlay/src/app/page.tsx",
+      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx"
     ]
   }
 ]
