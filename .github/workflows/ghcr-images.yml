@@ -1,0 +1,107 @@
+name: Publish GHCR container images
+
+on:
+  push:
+    branches: ['main']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified images to GHCR
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-images-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: backend/go.sum
+      - run: python -m pip install -e '.[dev]'
+      - name: Lint and run offline GHCR image tests
+        run: |
+          ruff check scripts/ghcr_images.py scripts/ack_deploy.py tests/test_ghcr_images.py
+          python -m pytest -q tests/test_ghcr_images.py tests/test_ack_deploy.py tests/test_single_host.py
+      - name: Plan deterministic GHCR image tags
+        id: plan
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_SHA: ${{ github.sha }}
+          GHCR_REF: ${{ github.ref }}
+        run: >-
+          python scripts/ghcr_images.py plan
+          --owner "$GHCR_OWNER"
+          --sha "$GHCR_SHA"
+          --ref "$GHCR_REF"
+          --output .deermate/ghcr/plan.json
+          --github-output "$GITHUB_OUTPUT"
+      - name: Install checksum-verified Helm
+        run: |
+          curl -fsSLO https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
+          curl -fsSLO https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz.sha256sum
+          sha256sum --check helm-v3.19.0-linux-amd64.tar.gz.sha256sum
+          tar -xzf helm-v3.19.0-linux-amd64.tar.gz
+          sudo install linux-amd64/helm /usr/local/bin/helm
+          rm helm-v3.19.0-linux-amd64.tar.gz helm-v3.19.0-linux-amd64.tar.gz.sha256sum
+          rm -r linux-amd64
+      - name: Build pinned Linux/amd64 container images locally
+        env:
+          DEERMATE_OCI_SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          DEERMATE_OCI_REVISION: ${{ github.sha }}
+        run: |
+          python scripts/ack_deploy.py init --registry "${{ steps.plan.outputs.registry }}" --context no-cluster --tag "${{ steps.plan.outputs.primary_tag }}"
+          python scripts/ack_deploy.py prepare
+          python scripts/ack_deploy.py build
+      - name: Verify full Linux/amd64 single-host stack before publishing
+        run: >-
+          python scripts/verify_release_workspace.py
+          --images-config .deermate/ack/config.yaml
+          --work-dir .deermate/ghcr/workspace
+          --receipt .deermate/ghcr/workspace-smoke.json
+      - name: Log in to GitHub Container Registry
+        if: steps.plan.outputs.publish_allowed == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish == true)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
+      - name: Tag and push verified GHCR container images
+        if: steps.plan.outputs.publish_allowed == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish == true)
+        run: >-
+          python scripts/ghcr_images.py publish
+          --plan .deermate/ghcr/plan.json
+          --build-receipt .deermate/ack/build-receipt.json
+          --receipt .deermate/ghcr/publish-receipt.json
+          --summary "$GITHUB_STEP_SUMMARY"
+      - name: Log out from GitHub Container Registry
+        if: always()
+        run: docker logout ghcr.io || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ghcr-images-${{ github.sha }}
+          path: |
+            .deermate/ack/build-receipt.json
+            .deermate/ghcr/plan.json
+            .deermate/ghcr/workspace-smoke.json
+            .deermate/ghcr/publish-receipt.json
+          include-hidden-files: true
+          if-no-files-found: ignore

@@ -791,6 +791,42 @@ def check_design_tokens():
         raise DeploymentError(str(error)) from None
 
 
+def oci_label_args():
+    """Return optional OCI metadata labels validated from environment variables."""
+    labels = []
+    source = os.environ.get("DEERMATE_OCI_SOURCE")
+    if source is not None:
+        from urllib.parse import urlsplit
+
+        endpoint = urlsplit(source)
+        if (
+            not source
+            or endpoint.scheme != "https"
+            or not endpoint.netloc
+            or endpoint.username is not None
+            or endpoint.password is not None
+        ):
+            raise DeploymentError(
+                "DEERMATE_OCI_SOURCE must be an HTTPS URL without credentials."
+            )
+        labels.extend(
+            [
+                "--label",
+                f"org.opencontainers.image.source={source}",
+                "--label",
+                "org.opencontainers.image.licenses=MIT",
+            ]
+        )
+    revision = os.environ.get("DEERMATE_OCI_REVISION")
+    if revision is not None:
+        if not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise DeploymentError(
+                "DEERMATE_OCI_REVISION must be a 40-character lowercase Git SHA."
+            )
+        labels.extend(["--label", f"org.opencontainers.image.revision={revision}"])
+    return labels
+
+
 def build(settings, config_path, push, frontend_only=False):
     if __package__:
         from .frontend_overlay import apply as apply_frontend
@@ -800,6 +836,7 @@ def build(settings, config_path, push, frontend_only=False):
     checkout = prepare(config_path.parent)
     revision = verify_checkout(checkout)
     check_design_tokens()
+    labels = oci_label_args()
     if not frontend_only:
         build_control(settings, push)
     with tempfile.TemporaryDirectory(prefix="ack-build-", dir=config_path.parent) as temp:
@@ -840,6 +877,7 @@ def build(settings, config_path, push, frontend_only=False):
                 f"{settings['registry']}/deermate-{name}:{settings['tag']}",
                 "--label",
                 f"{IMAGE_LABEL}={revision}",
+                *labels,
                 output,
             ]
             if target:
@@ -862,6 +900,7 @@ def build(settings, config_path, push, frontend_only=False):
                     context / f"Dockerfile.{name}",
                     "--tag",
                     f"{settings['registry']}/deermate-{name}:{settings['tag']}",
+                    *(labels if name == "nginx" else []),
                     output,
                     context,
                 ]
@@ -900,6 +939,7 @@ def build_control(settings, push):
             ROOT / "deploy/go/Dockerfile",
             "--tag",
             f"{settings['registry']}/deermate-control:{settings['tag']}",
+            *oci_label_args(),
             "--push" if push else "--load",
             ROOT / "backend",
         ]

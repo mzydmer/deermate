@@ -928,3 +928,12 @@ rulesets只读API返回空列表，经典branch protection读取403，当前保�
 - **叠加脚本、产品文档与 CSS 预算**：更新 [frontend_overlay.py](../scripts/frontend_overlay.py) 在构建时自动同步 [deermate-showcase.mp4](assets/readme/deermate-showcase.mp4)（附单测 [test_frontend_overlay.py](../tests/test_frontend_overlay.py)）；同步更新 [overview.md](product/guide/overview.md)、[quickstart.md](product/guide/quickstart.md)、[changelog.md](product/changelog.md) 与 [catalog.json](product/catalog.json)；手写 CSS 共 734 行，保持在 `design.md` 的 1100 行预算之内。
 - **验证与实事边界**：通过 `sync_design_tokens.py --check`、`design_gate.py`（87 UI 文件）、`product_docs.py --base 5a7e641`、`product_doc_diagrams.py`（7 张图）、`ruff check` 与 82 项 Python 相关单测、Go 控制面 `mod verify / vet / test -race / build`、生产构建 Next.js 16.4.6（ESLint 0 错误 0 警告、`tsc --noEmit` 零错误、Vitest 全量 337 个测试文件 / 3532 条用例通过），以及本地回环 `design_visual_fixture.py` + 真实 Go 二进制的 [verify_frontend_contracts.cjs](../scripts/verify_frontend_contracts.cjs) 133 项契约（390/768/1024/1280/1440 五宽度 × 浅深双主题）与未登录中文 `/` 首页、主题切换按钮及渲染截图视觉核验。上述均为本地与合成环境验证结果，不代表托管实例已完成升级。
 
+## 2026-12-07 · 新增 GHCR 容器镜像自动验证与发布流程
+
+新增面向远端单机拉取运行的 GHCR 自动镜像发布链路（仅限 `main` 分支与 `v*` 标签或手动触发，无 PR 写权限）：
+
+- **OCI 标签与构建整合**：在 [ack_deploy.py](../scripts/ack_deploy.py) 新增受校验的 `DEERMATE_OCI_SOURCE` / `DEERMATE_OCI_REVISION` 可选环境标签支持（`org.opencontainers.image.source`、`licenses=MIT`、`revision`），不影响既有离线/本地打包调用；在 [ci.yml](../.github/workflows/ci.yml) 将 [ghcr_images.py](../scripts/ghcr_images.py) 纳入 `ruff check` 清单。
+- **规划 / 冒烟先于推送 / 拉取工具**：新增 [ghcr_images.py](../scripts/ghcr_images.py) 提供确定性 `plan`（生成不可变 `sha-<12hex>` 与 `main`/`v*` 标签，拒绝 `:latest`）、基于真实 `build-receipt.json` 的 `publish`（记录推送后 `RepoDigest` 与 Step Summary），以及从 `single_host.py` 产物或 `(owner, tag)` 拉取四枚运行镜像（`control`、`gateway`、`frontend`、`nginx`）的 `pull` 子命令。
+- **CI 发布工作流**：新增 [ghcr-images.yml](../.github/workflows/ghcr-images.yml)，先调用 `ack_deploy.py build` 本地构建并运行 `verify_release_workspace.py` 完成无状态全栈健康冒烟，通过后才使用作业 `GITHUB_TOKEN`（`packages: write`）登录 `ghcr.io` 推送并始终清理凭据与上传回执产物；单机拉取用法见 [single-host.md](single-host.md) 与[变更影响记录](change-notes/ghcr-image-publish-2026-12-07.md)。
+
+

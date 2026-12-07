@@ -16,6 +16,7 @@
 | 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
 | 公开产品首页（/） | 极简科技风公开首页、V3-C 品牌徽标、30 秒概念片弹窗、工作流与五节点架构交互、双 CTA 尾屏、`/login` 与 `/docs` 回首页入口及浅深色 `theme-provider` 已在本地实现并完成离线单测与五宽双主题合成浏览器核验；尚未部署到托管实例 | [首页实现](../frontend/overlay/src/components/deermate/patterns/landing-page.tsx)、[主题覆盖](../frontend/overlay/src/components/theme-provider.tsx)、[design](../design.md) |
+| GHCR 容器镜像 | 新增自动化 GHCR 构建、Linux/amd64 启动冒烟后推送与单机拉取脚本，已通过离线单元测试与工作流契约校验；实际 GHCR 发布与包可见性待 `main` Actions 首次运行并确认 Public 设置 | [发布工作流](../.github/workflows/ghcr-images.yml)、[镜像工具](../scripts/ghcr_images.py)、[单机指南](single-host.md) |
 
 ## 优先恢复与升级
 

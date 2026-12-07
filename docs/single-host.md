@@ -20,6 +20,21 @@ python scripts/single_host.py \
 
 镜像必须与服务器架构一致；当前最低成本候选是 amd64。将 bundle.json 中列出的四个镜像用 `docker save --output images.tar IMAGE1 IMAGE2 IMAGE3 IMAGE4` 导出，传到服务器后 `docker load --input images.tar`。可压缩后传输、再解压导入；准备足够临时磁盘空间。通过已核对主机身份的 SSH/SCP 搬运，不关闭主机公钥校验。传输的是镜像和新生成的应用配置，**不要打包整个 `.deermate`、`.codex`、用户 SSH 目录或原运行数据库**。
 
+## 使用 GHCR 预构建镜像（可选）
+
+若希望在云主机免去现场编译 Docker 镜像，[.github/workflows/ghcr-images.yml](../.github/workflows/ghcr-images.yml) 在 `main` 分支推进、`v*` 标签或手动触发时，会先用 `ack_deploy.py build` 构建四枚 Linux/amd64 运行时镜像（`deermate-control`、`deermate-gateway`、`deermate-frontend`、`deermate-nginx`）并跑通 `verify_release_workspace.py` 无状态启动冒烟，通过后才会推送到 `ghcr.io/<owner>/deermate-*`（附不可变 `sha-<12hex>` 与 `main` 或发布标签）。
+
+在目标服务器准备好运行配置与按需拉取镜像（保留 `compose.yaml` 中 `pull_policy: never` 不变）：
+
+```bash
+python scripts/ack_deploy.py init --registry ghcr.io/mzydmer --context no-cluster --tag main
+python scripts/single_host.py --images-config .deermate/ack/config.yaml --output .deermate/single-host --port 2027
+python scripts/ghcr_images.py pull --bundle .deermate/single-host
+./.deermate/single-host/start.sh
+```
+
+个人账号首次发布到 GHCR 的包默认状态为 **Private**；如需任意无凭据主机直接 `docker pull` / `ghcr_images.py pull`，需仓库管理员在 GitHub Packages 页面将四个包改为 Public，在此之前目标机需先执行 `docker login ghcr.io`。
+
 ## 在服务器启动
 
 云资源购买、服务条款、SSH 访问设置在准备包之外完成。在 Ubuntu 24.04 上没有 Docker 时，可从系统软件源安装 `docker.io` 与 `docker-compose-v2`；确认 Docker daemon 和 Compose 插件可用。按服务器实际权限执行，勿直接给公共用户 Docker 管理权限。
