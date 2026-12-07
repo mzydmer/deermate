@@ -87,10 +87,6 @@ Most AI tools force a compromise: ordinary chats forget context and stall whenev
 
 Pick up recent topics with timestamps, manage what the assistant remembers about you, spin up isolated temporary chats, or send scoped coding work to your authorized Codex instance — all from one clean interface.
 
-<p align="center">
-  <img src="docs/assets/readme/workspace.png" alt="DeerMate assistant home with a followed topic, a single message input, and saved preferences. Actual local UI with a demo account." width="880" />
-</p>
-
 | In the workspace | What it gives you |
 | --- | --- |
 | **Pick up a topic** | Surface recent items with source timestamps, jump back into the original thread, or tell the assistant what comes next. |
