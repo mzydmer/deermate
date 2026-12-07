@@ -599,7 +599,7 @@ export function LandingPage({
                   size="lg"
                   className="dm-landing-soft-pill"
                 >
-                  <Link href="/docs" data-testid="closing-docs-btn">
+                  <Link href="/docs/guide/overview" data-testid="closing-docs-btn">
                     {dmCopy(zh, "landing.cta.rightBtn")}
                   </Link>
                 </Button>

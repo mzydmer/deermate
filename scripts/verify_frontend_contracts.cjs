@@ -639,7 +639,7 @@ assert(
             );
             assert.equal(
               await page.getByTestId("closing-docs-btn").getAttribute("href"),
-              "/docs",
+              "/docs/guide/overview",
             );
           },
           meta,

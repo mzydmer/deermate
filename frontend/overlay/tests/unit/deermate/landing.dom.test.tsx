@@ -56,7 +56,9 @@ test("renders hero, omits quickstart terminal box, and routes dual CTA", () => {
   expect(screen.getByTestId("landing-hero-cta").getAttribute("href")).toBe("/login");
   expect(document.getElementById("quickstart")).toBeNull();
   expect(screen.getByTestId("closing-start-btn").getAttribute("href")).toBe("/login");
-  expect(screen.getByTestId("closing-docs-btn").getAttribute("href")).toBe("/docs");
+  expect(screen.getByTestId("closing-docs-btn").getAttribute("href")).toBe(
+    "/docs/guide/overview",
+  );
 });
 
 test("workflow MotionTabs switches diagrams and architecture node updates spec", () => {
