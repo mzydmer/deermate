@@ -13,13 +13,13 @@ DeerMate 是一个可自托管的个人助手：基于 **DeerFlow**，由 **Go �
 
 ![DeerMate 助手首页：近期话题、唯一消息输入和已保存的偏好。来自本地真实界面，使用演示账号。](docs/assets/readme/workspace.png)
 
-## 看看怎么用
+## 30 秒看懂 DeerMate
 
-[![播放操作演示：查看偏好、纠正记忆，再开启临时对话。](docs/assets/readme/workspace-preview.gif)](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4)
+[![观看 30 秒 DeerMate 产品概念片预览。](docs/assets/readme/deermate-showcase-preview.gif)](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/deermate-showcase.mp4)
 
-**[▶ 观看 22 秒操作视频](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4)** · [下载 MP4](https://raw.githubusercontent.com/mzydmer/deermate/main/docs/assets/readme/workspace-tour.mp4) · [素材说明](docs/media.md)
+**[▶ 观看 30 秒产品概念片](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/deermate-showcase.mp4)** · [下载 MP4](https://raw.githubusercontent.com/mzydmer/deermate/main/docs/assets/readme/deermate-showcase.mp4) · [真实界面录屏（22 秒）](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4) · [素材说明](docs/media.md)
 
-视频录自正在运行的应用，使用演示数据：实际保存一次记忆纠正，再创建一个空的临时话题。没有编排模型回答，也没有在片中运行 Codex。
+此片为概念演绎，用于直观展示 DeerMate 的个人 AI 协作体验、边界控制、本机 Codex 执行、可控记忆与独立验证，并非真实运行录屏。如需查看未编排的真实界面操作，可打开[22 秒本地界面录屏](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4)。
 
 ## 可以用它做什么
 

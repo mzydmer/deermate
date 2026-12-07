@@ -1,6 +1,6 @@
 # README images and workspace tour
 
-The README now shows **Workspace v2 running locally**, rather than the initial concept storyboard. All visible names, preferences, and followed topics belong to a dedicated demo account. No private account, model credential, fabricated assistant answer, or coding result appears in the recording.
+The README pairs a **30-second product concept showcase** with real screenshots and an unedited recording of **Workspace v2 running locally**. All visible names, preferences, and followed topics in the real-UI media belong to a dedicated demo account, and the showcase film uses illustrative flows only. No private account, model credential, fabricated assistant answer, or live coding result appears in either recording.
 
 ## Current media
 
@@ -8,12 +8,33 @@ The README now shows **Workspace v2 running locally**, rather than the initial c
 | --- | --- |
 | [workspace.png](assets/readme/workspace.png) | Actual desktop assistant home, with the recent-items section collapsed using its normal control. |
 | [memory-mobile.png](assets/readme/memory-mobile.png) | Actual memory page at a 390px viewport. |
-| [workspace-tour.mp4](assets/readme/workspace-tour.mp4) | 22-second, silent H.264 walkthrough of the running interface. |
-| [workspace-preview.gif](assets/readme/workspace-preview.gif) | Seven seconds from the same recording, optimized for GitHub's inline image preview. |
+| [deermate-showcase.mp4](assets/readme/deermate-showcase.mp4) | 30-second, 1280×720 24fps silent H.264 product concept film illustrating DeerMate's AI workflow, control boundaries, local Codex handoff, memory controls, and evidence receipts. |
+| [deermate-showcase-preview.gif](assets/readme/deermate-showcase-preview.gif) | 6-second excerpt from the showcase film (`1.0s–7.0s`, 8fps), optimized for GitHub inline README preview. |
+| [workspace-tour.mp4](assets/readme/workspace-tour.mp4) | 22-second, silent H.264 walkthrough of the running local Workspace v2 interface. |
+| [workspace-preview.gif](assets/readme/workspace-preview.gif) | Seven seconds from the real-UI recording (`workspace-tour.mp4`), retained for reference. |
 
-[Watch / download the MP4](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4). GitHub playback depends on the client; the README also provides a raw download link. The GIF is an excerpt, not a separate simulated animation.
+[Watch / download the showcase MP4](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/deermate-showcase.mp4) · [Watch / download the 22s real UI MP4](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4). GitHub playback depends on the client; the README provides a direct raw download link.
 
-## What happens in the video
+## What happens in the product concept film
+
+The 30-second showcase in `scripts/readme_showcase.html` walks through six illustrative beats:
+
+1. **Your Private AI (`0–4.5s`)**: The DeerMate mark and holographic control core introduce a personal AI control plane.
+2. **Autonomy with Control (`4.5–9.5s`)**: One goal enters the AI orchestrator (`DeerFlow`), and the `Go` control plane verifies permissions, project scope, and budget before admitting work.
+3. **Always-On Workflow (`9.5–15.0s`)**: Conversation continues on the assistant lane without blocking independent background Codex execution.
+4. **Cloud to Your Machine (`15.0–20.5s`)**: Authorized HTTPS/SSH connects cloud coordination to local hardware; after a simulated link drop, the anchored operation reconciles onto the same native session without replaying work.
+5. **Memory & Proof (`20.5–25.5s`)**: Source-bound `DeerMem + FTS5` context obeys a deletion barrier on forgotten items, alongside separate `Code Diff`, `Independent Validation`, and `Traceable Provenance` proof cards.
+6. **Open Source Alpha (`25.5–30.0s`)**: Self-hosted, MIT-licensed summary (`Go + DeerFlow + Codex`).
+
+Reproduce deterministically without running a live server or model:
+
+```bash
+python3 scripts/render_readme_showcase.py
+```
+
+This writes `deermate-showcase.mp4`, `deermate-showcase-preview.gif`, and [its render receipt](verification/readme-showcase-2026-12-06.json) using local headless Chrome and PyAV with zero external network requests.
+
+## What happens in the real UI walkthrough
 
 1. Open the assistant home, with a real followed topic and three manually saved sample preferences.
 2. Open **About you**, correct the answer preference, and wait for the actual save to complete through Go and DeerMem.

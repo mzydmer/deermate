@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "kind": "readme_showcase_concept_film",
+  "source_base": "61c3f2a2e35a7ea464831c6e5970c9a2091e2321",
+  "rendered_at_utc": "2026-12-07T04:01:29.128683+00:00",
+  "illustrative_only": true,
+  "live_model_calls": 0,
+  "native_tasks": 0,
+  "page_errors": [],
+  "external_requests": [],
+  "video": {
+    "codec": "H.264",
+    "pixel_format": "yuv420p",
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "duration_seconds": 30.0,
+    "decoded_frames": 720,
+    "faststart_moov_before_mdat": true,
+    "audio": false
+  },
+  "gif": {
+    "width": 720,
+    "height": 405,
+    "fps": 8,
+    "seconds": 6.0,
+    "decoded_frames": 48,
+    "max_colors": 64
+  },
+  "files": {
+    "deermate-showcase.mp4": {
+      "bytes": 5031371,
+      "sha256": "c27793a5fe798bcb0be32fb48c5ef4a5d54dc18397968e3a171cc91cf3f74b9d"
+    },
+    "deermate-showcase-preview.gif": {
+      "bytes": 1738939,
+      "sha256": "530b94981e1087c39c712c4f945b7872a5167963762e320aec421a6bb2da21dd"
+    }
+  },
+  "scope": "Deterministic local Chromium + PyAV render of scripts/readme_showcase.html; illustrative product and architecture flow only, not a live recording or runtime test."
+}

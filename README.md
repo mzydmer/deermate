@@ -13,13 +13,13 @@ DeerMate is a self-hosted personal assistant built around **DeerFlow**, with a *
 
 ![DeerMate assistant home with a followed topic, a single message input, and saved preferences. Actual local UI with a demo account.](docs/assets/readme/workspace.png)
 
-## Watch the workspace
+## See DeerMate in action
 
-[![Watch the workspace tour: review a preference, correct it, and start a temporary chat.](docs/assets/readme/workspace-preview.gif)](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4)
+[![Watch the 30-second DeerMate product concept film.](docs/assets/readme/deermate-showcase-preview.gif)](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/deermate-showcase.mp4)
 
-**[▶ Watch the 22-second walkthrough](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4)** · [Download MP4](https://raw.githubusercontent.com/mzydmer/deermate/main/docs/assets/readme/workspace-tour.mp4) · [Media details](docs/media.md)
+**[▶ Watch the 30-second product film](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/deermate-showcase.mp4)** · [Download MP4](https://raw.githubusercontent.com/mzydmer/deermate/main/docs/assets/readme/deermate-showcase.mp4) · [Real UI recording (22s)](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4) · [Media details](docs/media.md)
 
-Recorded from the running app with sample data: memory correction is saved through Go and DeerMem, then an empty temporary chat is created. No model response or Codex execution is staged in this video.
+Product concept film illustrating DeerMate's workflow, scoped permissions, local Codex delegation, controllable memory, and verifiable outcomes (not a live run). The unedited [22-second local UI walkthrough](https://github.com/mzydmer/deermate/blob/main/docs/assets/readme/workspace-tour.mp4) with sample data remains available separately.
 
 ## What you can do
 

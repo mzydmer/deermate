@@ -1,5 +1,6 @@
 # Retained verification evidence
 
+- [README showcase film](readme-showcase-2026-12-06.json): deterministic offline Chromium + PyAV render of `scripts/readme_showcase.html` (`1280x720`, 24fps, 30s MP4 + 6s preview GIF), zero external requests/page errors, illustrative product flow only, zero model/Native calls.
 - [README media](readme-media-2026-11-10.json): actual local Workspace v2 UI, sample account and persisted memory correction, empty temporary topic, zero model/Native work. Presentation evidence, not a new execution or production acceptance.
 
 These receipts describe known test fixtures, not private user work or a production audit. Never commit credentials, prompts, raw traces, databases, host paths or screenshots here.

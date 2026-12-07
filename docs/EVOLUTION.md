@@ -908,3 +908,9 @@ PR19最终d944857的13项CI与Linux候选通过，独立评审合入main `b9f20f
 37项真实Git/子进程/CLI回归通过，核心quick五项实际通过；受管入口完整Python为551 passed / 13 skipped（117.53s）与一条既有上游提示，wheel隔离构建成功。初次Ruff导入/行宽修正后通过；最终结构化拒绝原因的小改动复验37项和Ruff通过，不重跑无关runtime套件。保留13个CI job与原双平台/前端/Gateway/镜像/恢复，没有按路径减少覆盖。新Go入口因本机PATH缺工具待实际同SHA CI，远端导航提交8a0b8cf的绿灯不当作本实现绿灯。
 
 rulesets只读API返回空列表，经典branch protection读取403，当前保护未完整核验且未修改。剩余专项注册、跨job聚合、Action固定、hooks/规模guard及平台实测仍待实施，#21保持打开，#22尚未开始。见[影响与验证记录](change-notes/engineering-core-checks-2026-11-30.md)。云端恢复、升级与真实Codex/ARMS待办不变。
+
+## 2026-12-06 · README 高科技产品概念片与预览 GIF 升级
+
+应用户要求为中英文 README 的观看与 `Download MP4` 入口升级科技感与 AI 产品市场叙事：新增确定性渲染场景 `scripts/readme_showcase.html` 与渲染脚本 `scripts/render_readme_showcase.py`，采用 `design.md` 暗黑空间与蓝青/紫粉光效体系、3D 透视网格与多层控制核演绎六幕叙事（私人 AI 唤醒、目标接纳与边界门禁、异步双轨并行、云端到本机及断线无缝续接、可控记忆遗忘屏障与独立验证证据、开源收束），导出 30 秒 `1280×720` 24fps H.264 视频 [deermate-showcase.mp4](assets/readme/deermate-showcase.mp4) 与 6 秒预览图 [deermate-showcase-preview.gif](assets/readme/deermate-showcase-preview.gif)。
+
+中英文 README 已切换为新概念片与下载链接，并在片内及正文明确标注 `PRODUCT CONCEPT · ILLUSTRATIVE FLOW`，保留原 22 秒真实界面录屏 [workspace-tour.mp4](assets/readme/workspace-tour.mp4) 与对应收据不变；不修改工作台运行代码、权限或线上实例，不虚构实时日志、测试通过数或未实现接入。验证见[渲染收据](verification/readme-showcase-2026-12-06.json)与[影响说明](change-notes/readme-showcase-2026-12-06.md)。
