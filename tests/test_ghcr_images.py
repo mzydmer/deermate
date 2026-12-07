@@ -1,6 +1,8 @@
 """Offline tests for GHCR planning, publish verification, pull, OCI labels & workflow gates."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -256,3 +258,105 @@ def test_ghcr_workflow_contract():
     logout_idx = next(i for i, cmd in enumerate(runs) if "docker logout ghcr.io" in cmd)
     assert smoke_idx < login_idx < publish_idx < logout_idx
     assert steps[logout_idx].get("if") == "always()"
+
+
+def test_default_runner_surfaces_stdout_and_stderr_on_failure(capsys):
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        ghcr._default_runner(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import sys; print('out-msg'); "
+                    "print('err-msg', file=sys.stderr); raise SystemExit(2)"
+                ),
+            ]
+        )
+    assert exc_info.value.returncode == 2
+    captured = capsys.readouterr()
+    assert "out-msg" in captured.err
+    assert "err-msg" in captured.err
+
+
+def test_publish_retries_transient_docker_push_and_fails_after_limit(tmp_path):
+    plan = ghcr.plan_tags(owner="mzydmer", sha=SHA, ref="refs/heads/main")
+    build_receipt = tmp_path / "build-receipt.json"
+    build_receipt.write_text(
+        json.dumps(
+            {
+                "upstream_commit": "u" * 40,
+                "platform": "linux/amd64",
+                "images": plan["images"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    first_ref = plan["images"]["control"]
+    seen_first_push = {"count": 0}
+    delays: list[float] = []
+
+    def flaky_runner(argv):
+        if argv == ["docker", "push", first_ref]:
+            seen_first_push["count"] += 1
+            if seen_first_push["count"] == 1:
+                raise subprocess.CalledProcessError(1, argv)
+        if argv[:3] == ["docker", "image", "inspect"]:
+            repo = argv[-1].rsplit(":", 1)[0]
+            return json.dumps([f"{repo}@sha256:" + "0" * 64])
+        return ""
+
+    receipt = ghcr.publish(
+        plan=plan,
+        build_receipt_path=build_receipt,
+        receipt_out=tmp_path / "publish-ok.json",
+        runner=flaky_runner,
+        push_retries=3,
+        retry_delay=1.5,
+        sleep=delays.append,
+    )
+    assert receipt["published"] is True
+    assert seen_first_push["count"] == 2
+    assert delays == [1.5]
+
+    fail_delays: list[float] = []
+    attempts = {"count": 0}
+
+    def always_fail_runner(argv):
+        if argv[:2] == ["docker", "push"]:
+            attempts["count"] += 1
+            raise subprocess.CalledProcessError(1, argv)
+        return ""
+
+    with pytest.raises(subprocess.CalledProcessError):
+        ghcr.publish(
+            plan=plan,
+            build_receipt_path=build_receipt,
+            receipt_out=tmp_path / "publish-fail.json",
+            runner=always_fail_runner,
+            push_retries=2,
+            retry_delay=1.0,
+            sleep=fail_delays.append,
+        )
+    assert attempts["count"] == 2
+    assert fail_delays == [1.0]
+
+
+def test_ack_deploy_build_control_disables_attestations(monkeypatch):
+    captured: list[list[str]] = []
+
+    monkeypatch.setattr(ack, "check_design_tokens", lambda: None)
+    monkeypatch.setattr(ack, "command", lambda argv, **_kwargs: captured.append(list(argv)))
+    ack.build_control(
+        {
+            "platform": "linux/amd64",
+            "registry": "ghcr.io/mzydmer",
+            "tag": "sha-1234567890ab",
+        },
+        False,
+    )
+    assert len(captured) == 1
+    argv = captured[0]
+    assert "--provenance=false" in argv
+    assert "--sbom=false" in argv
+

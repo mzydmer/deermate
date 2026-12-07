@@ -5,6 +5,8 @@ import argparse
 import json
 import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 REGISTRY_HOST = "ghcr.io"
@@ -18,8 +20,48 @@ IMAGE_REF_RE = re.compile(
 
 
 def _default_runner(argv):
-    result = subprocess.run(argv, check=True, text=True, capture_output=True)
+    result = subprocess.run(argv, text=True, capture_output=True)
+    if result.returncode != 0:
+        if result.stdout:
+            sys.stderr.write(result.stdout)
+            if not result.stdout.endswith("\n"):
+                sys.stderr.write("\n")
+        if result.stderr:
+            sys.stderr.write(result.stderr)
+            if not result.stderr.endswith("\n"):
+                sys.stderr.write("\n")
+        raise subprocess.CalledProcessError(
+            result.returncode,
+            argv,
+            output=result.stdout,
+            stderr=result.stderr,
+        )
     return result.stdout
+
+
+def _push_with_retry(
+    run,
+    ref: str,
+    *,
+    retries: int = 3,
+    retry_delay: float = 3.0,
+    sleep=time.sleep,
+) -> None:
+    attempts = max(1, retries)
+    for attempt in range(1, attempts + 1):
+        if attempt == 1:
+            print(f"Pushing {ref}", flush=True)
+        try:
+            run(["docker", "push", ref])
+            return
+        except subprocess.CalledProcessError as exc:
+            if attempt >= attempts:
+                raise
+            sys.stderr.write(
+                f"Retrying docker push {ref} (attempt {attempt + 1}/{attempts}) "
+                f"after exit {exc.returncode}\n"
+            )
+            sleep(retry_delay * attempt)
 
 
 def normalize_owner(owner: str) -> str:
@@ -144,6 +186,9 @@ def publish(
     summary_out: Path | None = None,
     dry_run: bool = False,
     runner=None,
+    push_retries: int = 3,
+    retry_delay: float = 3.0,
+    sleep=time.sleep,
 ) -> dict:
     build_receipt = json.loads(build_receipt_path.read_text(encoding="utf-8"))
     built_images = build_receipt.get("images") or {}
@@ -164,13 +209,25 @@ def publish(
         source_ref = plan["images"][component]
         refs = [source_ref]
         if not dry_run:
-            run(["docker", "push", source_ref])
+            _push_with_retry(
+                run,
+                source_ref,
+                retries=push_retries,
+                retry_delay=retry_delay,
+                sleep=sleep,
+            )
         for extra_tag in plan.get("extra_tags", []):
             extra_ref = f"{registry}/deermate-{component}:{extra_tag}"
             refs.append(extra_ref)
             if not dry_run:
                 run(["docker", "tag", source_ref, extra_ref])
-                run(["docker", "push", extra_ref])
+                _push_with_retry(
+                    run,
+                    extra_ref,
+                    retries=push_retries,
+                    retry_delay=retry_delay,
+                    sleep=sleep,
+                )
         if dry_run:
             digest = "dry-run"
         else:

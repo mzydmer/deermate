@@ -791,6 +791,9 @@ def check_design_tokens():
         raise DeploymentError(str(error)) from None
 
 
+BUILDX_ATTESTATION_ARGS = ("--provenance=false", "--sbom=false")
+
+
 def oci_label_args():
     """Return optional OCI metadata labels validated from environment variables."""
     labels = []
@@ -871,6 +874,7 @@ def build(settings, config_path, push, frontend_only=False):
                 "build",
                 "--platform",
                 settings["platform"],
+                *BUILDX_ATTESTATION_ARGS,
                 "--file",
                 dockerfile,
                 "--tag",
@@ -896,6 +900,7 @@ def build(settings, config_path, push, frontend_only=False):
                     "build",
                     "--platform",
                     settings["platform"],
+                    *BUILDX_ATTESTATION_ARGS,
                     "--file",
                     context / f"Dockerfile.{name}",
                     "--tag",
@@ -935,6 +940,7 @@ def build_control(settings, push):
             "build",
             "--platform",
             settings["platform"],
+            *BUILDX_ATTESTATION_ARGS,
             "--file",
             ROOT / "deploy/go/Dockerfile",
             "--tag",

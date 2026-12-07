@@ -936,4 +936,11 @@ rulesets只读API返回空列表，经典branch protection读取403，当前保�
 - **规划 / 冒烟先于推送 / 拉取工具**：新增 [ghcr_images.py](../scripts/ghcr_images.py) 提供确定性 `plan`（生成不可变 `sha-<12hex>` 与 `main`/`v*` 标签，拒绝 `:latest`）、基于真实 `build-receipt.json` 的 `publish`（记录推送后 `RepoDigest` 与 Step Summary），以及从 `single_host.py` 产物或 `(owner, tag)` 拉取四枚运行镜像（`control`、`gateway`、`frontend`、`nginx`）的 `pull` 子命令。
 - **CI 发布工作流**：新增 [ghcr-images.yml](../.github/workflows/ghcr-images.yml)，先调用 `ack_deploy.py build` 本地构建并运行 `verify_release_workspace.py` 完成无状态全栈健康冒烟，通过后才使用作业 `GITHUB_TOKEN`（`packages: write`）登录 `ghcr.io` 推送并始终清理凭据与上传回执产物；单机拉取用法见 [single-host.md](single-host.md) 与[变更影响记录](change-notes/ghcr-image-publish-2026-12-07.md)。
 
+## 2026-12-07 · 修复 GHCR 单架构镜像构建与推送重试
+
+在 `main` 连续两次实跑（[47823829854](https://github.com/mzydmer/deermate/actions/runs/47823829854) 与 [47826948095](https://github.com/mzydmer/deermate/actions/runs/47826948095)）中定位并修复 `docker push` 至新建 GHCR 包失败的问题：
+
+- **定位根因**：GitHub `ubuntu-latest` 运行器使用 Docker 29 containerd 镜像存储，未显式关闭 attestation 时 `docker buildx build --load` 会连带生成 `unknown/unknown` provenance attestation manifest list；向新建 GHCR 包首次推送时，`deermate-control`（首跑）与 `deermate-gateway`（次跑）均停在 attestation manifest 与空包（`tags: null`）并使主镜像推送返回退出码 `1`，而 [ghcr_images.py](../scripts/ghcr_images.py) 原 `_default_runner` 使用 `capture_output=True` 吞掉了 Docker Stderr。
+- **修复与测试**：在 [ack_deploy.py](../scripts/ack_deploy.py) 为所有 `docker buildx build` 调用统一加入 `--provenance=false --sbom=false`（`BUILDX_ATTESTATION_ARGS`），消除单架构 `linux/amd64` 镜像之外的冗余 attestation index；在 [ghcr_images.py](../scripts/ghcr_images.py) 修复 `_default_runner` 在非零退出时透传子进程 `stdout`/`stderr`，并为 `publish()` 的 `docker push` 增加有界退避重试（默认最多 3 次）；在 [test_ghcr_images.py](../tests/test_ghcr_images.py) 补齐对应单测，变更影响记录见 [ghcr-push-single-manifest-2026-12-07.md](change-notes/ghcr-push-single-manifest-2026-12-07.md)。
+
 
