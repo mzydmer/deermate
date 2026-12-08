@@ -1,6 +1,6 @@
 # 当前开发状态与 Agent 接续
 
-最后核对：2026-12-07（用户时区）。维护入口见 [AGENTS](../AGENTS.md)、[任务路由](engineering/ROUTES.md)和[文档策略](DOCUMENTATION_POLICY.md)。历史详情保留在 [EVOLUTION](EVOLUTION.md)、原收据与[本次整理前的完整 STATUS](https://github.com/mzydmer/deermate/blob/aa9896968367ec192fb07f95813e073b3d7e716a/docs/STATUS.md)，不重新归属 producer 或删除失败样本。
+最后核对：2026-12-08（用户时区）。维护入口见 [AGENTS](../AGENTS.md)、[任务路由](engineering/ROUTES.md)和[文档策略](DOCUMENTATION_POLICY.md)。历史详情保留在 [EVOLUTION](EVOLUTION.md)、原收据与[本次整理前的完整 STATUS](https://github.com/mzydmer/deermate/blob/aa9896968367ec192fb07f95813e073b3d7e716a/docs/STATUS.md)，不重新归属 producer 或删除失败样本。
 
 ## 当前基线与交付
 
@@ -12,12 +12,12 @@
 | 前端安全维护 | 受管 Next 16.4.6 与相应依赖已固定，DeerFlow SHA 不变 | [变更说明](change-notes/frontend-security-2026-11-17.md)、[版本规范](deerflow-version.md) |
 | main 历史 CI | 同 SHA 13/13 成功；这是原运行结果，不表示本次又重跑 | [Actions 44230471271](https://github.com/mzydmer/deermate/actions/runs/44230471271) |
 | 公开 Alpha | `v0.1.0-alpha.1` 已公开；Worker 0.1.0a1，原 source 为 `b9f20fb75162a51102ecc53b0f9cee20d2e30aee`；无公共 OCI 镜像 | [Release](https://github.com/mzydmer/deermate/releases/tag/v0.1.0-alpha.1)、[发行收据](verification/public-alpha-release-2026-11-17.json) |
-| 托管实例 | 本轮升级尚未应用；当前本机 HTTPS/SSH 超时，控制台登录待恢复，原因未确认 | 下方恢复优先项；不把 main 或 Alpha 当作已部署 |
+| 托管实例 | 本轮升级尚未应用；`https://47.79.234.242/health/ready` 当前返回 `200`（`backend=go`），仍运行本轮推送前版本 | 下方升级优先项；不把本地或 main 当作已部署 |
 | 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
-| 公开产品首页（/） | 极简科技风公开首页、V3-C 品牌徽标、30 秒概念片弹窗、工作流与五节点架构交互、双 CTA 尾屏、`/login` 与 `/docs` 回首页入口及浅深色 `theme-provider` 已在本地实现并完成离线单测与五宽双主题合成浏览器核验；尚未部署到托管实例 | [首页实现](../frontend/overlay/src/components/deermate/patterns/landing-page.tsx)、[主题覆盖](../frontend/overlay/src/components/theme-provider.tsx)、[design](../design.md) |
-| GHCR 容器镜像 | `main` `b654d2aa9c65f0cb3658fdc0564b1f9b3049f8da` 运行 [47829121510](https://github.com/mzydmer/deermate/actions/runs/47829121510) 已通过全栈启动冒烟并成功推送 `deermate-{control,gateway,frontend,nginx}` 四枚镜像（标签 `sha-b654d2aa9c65` 与 `main`，匿名 manifest 读取均返回 HTTP 200）；当前后续本地 UI 提交尚未推送触发新一轮镜像 | [发布工作流](../.github/workflows/ghcr-images.yml)、[镜像工具](../scripts/ghcr_images.py)、[单机指南](single-host.md) |
-| 控制台分屏与全站界面 | `/login` 与全双语 `/setup` 升级为桌面端 1:1 左右分栏（左栏纯净表单与两步首次部署指引、右栏柔和品牌网格与 DeerMate 三节点几何矢量架构拓扑图，窄屏折叠为单栏），「保持登录」与设置弹窗文案统一为 DeerMate；工作台侧栏/顶栏、助手聚焦卡、我的工作、关于你、产品文档顶栏及 Go 内嵌管理/授权页（`/admin`、`/admin/agents`）统一对齐 V3-C 品牌标识、面包屑与卡片层级；本地构建、单测及五宽双主题 143 项浏览器合同已全部通过，未部署到托管实例 | [认证外壳](../frontend/overlay/src/components/deermate/auth-frame.tsx)、[拓扑展板](../frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx)、[顶栏外壳](../frontend/overlay/src/components/deermate/patterns/shell.tsx)、[Go 管理页](../backend/internal/controlplane/admin.html) |
+| 公开产品首页（/） | 极简科技风公开首页、V3-C 品牌徽标、30 秒概念片弹窗、边聊边做与记忆/恢复图示、五节点架构交互、双 CTA 尾屏、`/login` 与 `/docs` 回首页入口及浅深色 `theme-provider` 已在本地实现并按 `shuorenhua`（说人话）标准清理翻译腔与架构黑话，完成离线单测与五宽双主题合成浏览器核验；尚未部署到托管实例 | [首页实现](../frontend/overlay/src/components/deermate/patterns/landing-page.tsx)、[双语文案](../frontend/overlay/src/components/deermate/i18n/copy.ts)、[design](../design.md) |
+| GHCR 容器镜像 | `main` `0e9fd505848c2b46bce9f89b2e3873878f10641c` 运行 [47968308900](https://github.com/mzydmer/deermate/actions/runs/47968308900) 已通过全栈启动冒烟并成功推送 `deermate-{control,gateway,frontend,nginx}` 四枚镜像（标签 `sha-0e9fd505848c` 与 `main`）；当前本地登录/设置/新用户引导空态及全站文案优化尚未推送触发新一轮镜像 | [发布工作流](../.github/workflows/ghcr-images.yml)、[镜像工具](../scripts/ghcr_images.py)、[单机指南](single-host.md) |
+| 控制台分屏、新用户引导与全站文案 | 首版全站 UI 已合入 `main` `0e9fd505848c`（CI [47968308898](https://github.com/mzydmer/deermate/actions/runs/47968308898) 全绿）；本轮继续完成登录/设置/工作台组件精修、**新用户三步上手准备与全站交互空态**（助手首页三步准备卡 + 三张只预填不自动调用模型的示例卡 + 右栏偏好入口、设置模型页三步提示、「我的工作」边聊边做与独立验证图示空态、「关于你」三项偏好模板一键填入空态、「全部对话」页与新话题/侧栏空态）以及**基于 `shuorenhua` 的全站中文产品文案去翻译腔优化**；本地构建、17 项前端 DOM 单测、78 项 Python 单测及五宽双主题 **143/143** 项浏览器合同均已通过，未部署到托管实例 | [文案表](../frontend/overlay/src/components/deermate/i18n/copy.ts)、[初始化与空态组件](../frontend/overlay/src/components/deermate/patterns/onboarding-surfaces.tsx)、[设置面板组](../frontend/overlay/src/components/deermate/patterns/settings-surfaces.tsx)、[拓扑展板](../frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx) |
 
 ## 优先恢复与升级
 

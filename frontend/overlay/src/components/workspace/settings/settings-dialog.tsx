@@ -16,7 +16,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BrandMarkImage } from "@/components/deermate/brand";
 import { dmCopy } from "@/components/deermate/i18n/copy";
-import { Button, Card, Skeleton, Text } from "@/components/deermate/ui";
+import { ModelSettingsOnboardingBanner } from "@/components/deermate/patterns/onboarding-surfaces";
+import { SettingsModalFrame } from "@/components/deermate/patterns/settings-surfaces";
+import { Skeleton, Text } from "@/components/deermate/ui";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +28,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
+import { useModels } from "@/core/models/hooks";
 
 function SettingsPageLoading() {
   return <Skeleton label="Loading settings" />;
@@ -184,14 +187,20 @@ export function SettingsDialog(props: SettingsDialogProps) {
     t.settings.sections.notification,
     t.settings.sections.about,
   ]);
-  // A `?settings=<section>` deep link (or a stale dialog store) can activate
-  // a section this user's nav does not offer — e.g. user management for a
-  // non-admin — so fall back to the first available section instead of
-  // rendering a panel with no highlighted entry. The base list above is
-  // non-empty, so the fallback itself always resolves.
-  const activeId = sections.some((section) => section.id === activeSection)
-    ? activeSection
-    : sections[0]!.id;
+
+  const activeEntry =
+    sections.find((section) => section.id === activeSection) ?? sections[0]!;
+  const activeId = activeEntry.id;
+  const modelsQuery = useModels({
+    enabled: Boolean(dialogProps.open && isAdmin && activeId === "models"),
+  });
+  const showModelsOnboarding =
+    isAdmin &&
+    activeId === "models" &&
+    !modelsQuery.isLoading &&
+    !modelsQuery.error &&
+    modelsQuery.models.length === 0;
+
   useEffect(() => {
     if (!dialogProps.open) return;
     const frame = requestAnimationFrame(() => {
@@ -204,56 +213,65 @@ export function SettingsDialog(props: SettingsDialogProps) {
     });
     return () => cancelAnimationFrame(frame);
   }, [dialogProps.open, activeId]);
+
   return (
     <Dialog
       {...dialogProps}
       onOpenChange={(open) => props.onOpenChange?.(open)}
     >
       <DialogContent
-        className="dm-settings-dialog flex h-[75vh] max-h-[calc(100vh-2rem)] flex-col sm:max-w-5xl md:max-w-6xl"
+        className="dm-settings-dialog flex h-[78vh] max-h-[calc(100vh-2rem)] flex-col sm:max-w-4xl md:max-w-5xl"
         aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          const activeBtn =
+            navigationRef.current?.querySelector<HTMLElement>(
+              '[aria-current="page"]',
+            );
+          if (activeBtn) {
+            event.preventDefault();
+            activeBtn.focus();
+          }
+        }}
       >
-        <DialogHeader className="gap-1">
-          <div className="flex items-center gap-2.5">
-            <BrandMarkImage size={24} />
-            <DialogTitle>{t.settings.title}</DialogTitle>
-          </div>
-          <Text as="p">{dmCopy(zh, "settings.description")}</Text>
-        </DialogHeader>
-        <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 min-[960px]:grid-cols-[var(--ds-sizes-sidebar)_minmax(0,1fr)] min-[960px]:grid-rows-1">
-          <Card variant="compact" asChild className="min-w-0 p-2">
-            <nav
-              ref={navigationRef}
-              className="min-h-0 overflow-x-auto min-[960px]:overflow-y-auto"
-            >
-              <ul className="flex gap-2 min-[960px]:block min-[960px]:space-y-1">
-                {sections.map(({ id, label, icon: Icon }) => {
-                  const active = activeId === id;
-                  return (
-                    <li key={id} className="shrink-0">
-                      <Button
-                        type="button"
-                        onClick={() => setActiveSection(id)}
-                        aria-current={active ? "page" : undefined}
-                        variant={active ? "secondary" : "ghost"}
-                        className="w-full justify-start whitespace-nowrap"
-                      >
-                        <Icon className="size-4" />
-                        <span>{label}</span>
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          </Card>
-          <Card asChild className="h-full min-h-0 min-w-0 p-0">
+        <SettingsModalFrame
+          header={
+            <DialogHeader className="gap-0.5 text-left">
+              <div className="flex items-center gap-2">
+                <BrandMarkImage size={24} />
+                <DialogTitle>{t.settings.title}</DialogTitle>
+              </div>
+              <Text as="p" size="caption" tone="muted">
+                {dmCopy(zh, "settings.rail.subtitle")}
+              </Text>
+            </DialogHeader>
+          }
+          navRef={navigationRef}
+          navItems={sections.map(({ id, label, icon }) => ({
+            id,
+            label,
+            icon,
+            active: activeId === id,
+            onSelect: () => setActiveSection(id),
+          }))}
+          userEmail={user?.email}
+          isAdmin={isAdmin}
+          zh={zh}
+          activeTitle={activeEntry.label}
+          activeIcon={activeEntry.icon}
+          content={
             <ScrollArea
               data-testid="settings-content"
-              className="h-full min-h-0 min-w-0"
+              className="h-full min-h-0 min-w-0 flex-1"
             >
-              <div className="space-y-8 p-6">
-                {activeId === "models" && <ModelSettingsPage />}
+              <div className="max-w-[700px] space-y-8 p-4 min-[600px]:p-6">
+                {activeId === "models" && (
+                  <>
+                    {showModelsOnboarding && (
+                      <ModelSettingsOnboardingBanner zh={zh} />
+                    )}
+                    <ModelSettingsPage />
+                  </>
+                )}
                 {activeId === "users" && <UserSettingsPage />}
                 {activeId === "account" && <AccountSettingsPage />}
                 {activeId === "appearance" && <AppearanceSettingsPage />}
@@ -264,8 +282,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 {activeId === "about" && <AboutSettingsPage />}
               </div>
             </ScrollArea>
-          </Card>
-        </div>
+          }
+        />
       </DialogContent>
     </Dialog>
   );

@@ -59,15 +59,19 @@ export function Composer({
           }
         }}
       />
-      <div className="flex items-center justify-between gap-3">
-        <Text size="caption">{footer}</Text>
+      <div className="flex items-center justify-between gap-3 border-t border-hairline pt-2">
+        <Text size="caption" tone="muted">
+          {footer}
+        </Text>
         <div className="flex items-center gap-3">
           <span
             data-testid="composer-shortcut"
             className="dm-composer-shortcut"
           >
             <Kbd>Shift + Enter</Kbd>
-            <Text size="caption">{dmCopy(zh, "common.newline")}</Text>
+            <Text size="caption" tone="muted">
+              {dmCopy(zh, "common.newline")}
+            </Text>
           </span>
           <SendButton
             data-testid="composer-send"

@@ -34,9 +34,13 @@ type Router = { session: { data?: { thread_id?: string } }; items: Inbox[] };
 export function SecretaryConversation({
   userId,
   zh,
+  starterDraft = null,
+  hasFocusItems = false,
 }: {
   userId: string;
   zh: boolean;
+  starterDraft?: { text: string; nonce: number } | null;
+  hasFocusItems?: boolean;
 }) {
   const cache = useQueryClient();
   const [message, setMessage] = useState("");
@@ -73,6 +77,15 @@ export function SecretaryConversation({
       /* A missing draft does not authorize replay. */
     }
   }, [journal]);
+  useEffect(() => {
+    if (!starterDraft || reconcile || busy) return;
+    setMessage(starterDraft.text);
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLTextAreaElement>('[data-testid="message-input"]')
+        ?.focus();
+    });
+  }, [starterDraft, reconcile, busy]);
   const router = useQuery({
     queryKey: ["continuous", userId, "router"],
     queryFn: () => workspaceAPI<Router>(userId, "router"),
@@ -273,10 +286,15 @@ export function SecretaryConversation({
           zh,
           "secretary-conversation.what.would.you.like.to.do.today..e3086b",
         )}
-        placeholder={dmCopy(
-          zh,
-          "secretary-conversation.pick.up.where.we.left.off.or.tell.me.something.n.856aa5",
-        )}
+        placeholder={
+          hasFocusItems ||
+          router.data?.items.some((item) => item.data.origin === "user")
+            ? dmCopy(
+                zh,
+                "secretary-conversation.pick.up.where.we.left.off.or.tell.me.something.n.856aa5",
+              )
+            : dmCopy(zh, "onboarding.composer.freshPlaceholder")
+        }
         sendLabel={
           busy
             ? dmCopy(zh, "secretary-conversation.sending.ddd4e5")

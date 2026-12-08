@@ -21,11 +21,18 @@ import {
   RelativeTime,
   Text,
 } from "@/components/deermate/ui";
+import { useSettingsDialog } from "@/components/workspace/settings";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
+import { useModels } from "@/core/models/hooks";
 
 import { GoalSuggestions } from "./goal-suggestions";
 import { FocusRow } from "./patterns/focus-row";
+import {
+  AssistantMemoryEmptySurface,
+  AssistantStarterPromptsCard,
+  WorkspaceOnboardingCard,
+} from "./patterns/onboarding-surfaces";
 import { AppShell } from "./patterns/shell";
 import { TopBar } from "./patterns/shell";
 import { PersonalGreeting, PersonalMemoryPanel } from "./personal-memory";
@@ -76,14 +83,32 @@ export function WorkspaceAssistant() {
   const { locale } = useI18n();
   const zh = locale === "zh-CN";
   const router = useRouter();
+  const { openSettings } = useSettingsDialog();
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [focusOpen, setFocusOpen] = useState(true);
+  const [onboardingCollapsed, setOnboardingCollapsed] = useState(false);
+  const [starterDraft, setStarterDraft] = useState<{
+    text: string;
+    nonce: number;
+  } | null>(null);
+  const owner = user?.id ?? "";
+  const isAdmin = user?.system_role === "admin";
   useEffect(() => {
     if (window.matchMedia("(width < 600px)").matches) setFocusOpen(false);
   }, []);
+  useEffect(() => {
+    if (!owner) return;
+    try {
+      setOnboardingCollapsed(
+        localStorage.getItem(`deermate:onboarding-collapsed:${owner}`) === "1",
+      );
+    } catch {
+      /* Storage access is optional. */
+    }
+  }, [owner]);
   const temporaryIntent = useRef<string | null>(null);
-  const owner = user?.id ?? "";
+  const modelsQuery = useModels({ enabled: Boolean(owner && isAdmin) });
   const snapshot = useQuery({
     queryKey: ["workspace-snapshot", owner],
     queryFn: () => workspaceAPI<Snapshot>(owner, "workspace-snapshot"),
@@ -164,6 +189,26 @@ export function WorkspaceAssistant() {
     : (memory.data?.items
         .filter((v) => !v.expires_at || v.expires_at > Date.now() / 1000)
         .slice(0, 3) ?? []);
+  const hasFocus = Boolean(snapshot.data?.items.length);
+  const modelsReady = !modelsQuery.isLoading && !modelsQuery.error;
+  const modelsCount = modelsQuery.models.length;
+  const showOnboarding =
+    isAdmin &&
+    modelsReady &&
+    (modelsCount === 0 || (!snapshot.isLoading && !hasFocus && !memories.length));
+  function toggleOnboarding() {
+    const next = !onboardingCollapsed;
+    setOnboardingCollapsed(next);
+    try {
+      if (next) {
+        localStorage.setItem(`deermate:onboarding-collapsed:${owner}`, "1");
+      } else {
+        localStorage.removeItem(`deermate:onboarding-collapsed:${owner}`);
+      }
+    } catch {
+      /* Storage access is optional. */
+    }
+  }
   return (
     <AppShell data-testid="desk assistant">
       <WorkspaceHeader
@@ -178,17 +223,29 @@ export function WorkspaceAssistant() {
           >
             <PersonalGreeting userId={owner} zh={zh} />
             <p>
-              {snapshot.data?.items.length
+              {hasFocus
                 ? dmCopy(
                     zh,
                     "workspace-assistant.here.is.where.we.left.off..4a808a",
                   )
-                : dmCopy(
-                    zh,
-                    "workspace-assistant.tell.me.what.is.on.your.mind..7bf0dd",
-                  )}
+                : isAdmin && modelsReady && modelsCount === 0
+                  ? dmCopy(zh, "onboarding.greeting.fresh")
+                  : dmCopy(
+                      zh,
+                      "workspace-assistant.tell.me.what.is.on.your.mind..7bf0dd",
+                    )}
             </p>
           </section>
+          {showOnboarding && (
+            <WorkspaceOnboardingCard
+              zh={zh}
+              modelsCount={modelsCount}
+              hasMemories={memories.length > 0}
+              collapsed={onboardingCollapsed}
+              onToggleCollapsed={toggleOnboarding}
+              onOpenModels={() => openSettings("models")}
+            />
+          )}
           {snapshot.isLoading && (
             <Skeleton
               label={dmCopy(
@@ -335,8 +392,27 @@ export function WorkspaceAssistant() {
               )}
             </Card>
           )}
+          {isAdmin &&
+            !snapshot.isLoading &&
+            !snapshot.isError &&
+            !hasFocus && (
+              <AssistantStarterPromptsCard
+                zh={zh}
+                onSelectPrompt={(prompt) =>
+                  setStarterDraft((prev) => ({
+                    text: prompt,
+                    nonce: (prev?.nonce ?? 0) + 1,
+                  }))
+                }
+              />
+            )}
           {user.system_role === "admin" ? (
-            <SecretaryConversation userId={owner} zh={zh} />
+            <SecretaryConversation
+              userId={owner}
+              zh={zh}
+              starterDraft={starterDraft}
+              hasFocusItems={hasFocus}
+            />
           ) : (
             <p>
               {dmCopy(
@@ -413,33 +489,31 @@ export function WorkspaceAssistant() {
                 )}
               </p>
             ) : (
-              <ul
-                data-testid="assistant-memory-summary"
-                className="dm-assistant-memory-summary"
-              >
-                {memories.map((v) => (
-                  <li key={v.id}>{v.content}</li>
-                ))}
-              </ul>
+              memories.length > 0 && (
+                <ul
+                  data-testid="assistant-memory-summary"
+                  className="dm-assistant-memory-summary"
+                >
+                  {memories.map((v) => (
+                    <li key={v.id}>{v.content}</li>
+                  ))}
+                </ul>
+              )
             )}
-            {!memory.isLoading && !memory.isError && !memories.length && (
-              <Text as="p" tone="muted" className="">
+            {!memory.isLoading && !memory.isError && !memories.length ? (
+              <AssistantMemoryEmptySurface zh={zh} />
+            ) : (
+              <Link
+                href="/workspace/memory"
+                className="inline-flex items-center gap-1.5"
+              >
                 {dmCopy(
                   zh,
-                  "workspace-assistant.nothing.saved.yet.just.start.talking.there.is.no.8ad7cb",
+                  "workspace-assistant.correct.anything.i.get.wrong.7f98a3",
                 )}
-              </Text>
+                <ArrowRight size={14} />
+              </Link>
             )}
-            <Link
-              href="/workspace/memory"
-              className="inline-flex items-center gap-1.5"
-            >
-              {dmCopy(
-                zh,
-                "workspace-assistant.correct.anything.i.get.wrong.7f98a3",
-              )}
-              <ArrowRight size={14} />
-            </Link>
           </Card>
           {user.system_role === "admin" && (
             <GoalSuggestions userId={owner} zh={zh} />

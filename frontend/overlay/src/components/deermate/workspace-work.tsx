@@ -11,7 +11,6 @@ import { ErrorBanner, SectionHeader } from "@/components/deermate/ui";
 import {
   Button,
   Card,
-  Empty,
   Heading,
   Input,
   InputGroup,
@@ -27,6 +26,7 @@ import { useI18n } from "@/core/i18n/hooks";
 import { useThreads } from "@/core/threads/hooks";
 
 import { ContinuousSecretary } from "./continuous-secretary";
+import { WorkEmptyOnboarding } from "./patterns/onboarding-surfaces";
 import { AppShell } from "./patterns/shell";
 import { TaskDetail, type DeskTask } from "./task-detail";
 import { WorkspaceHeader } from "./workspace-assistant";
@@ -198,11 +198,18 @@ export function WorkspaceWork() {
           {!threads.isLoading &&
             !queries.some((q) => q.isLoading || q.isError) &&
             !visible.length && (
-              <Empty
-                title={dmCopy(
-                  zh,
-                  "workspace-work.no.executions.here.yet.tell.your.assistant.what..3e6e5b",
-                )}
+              <WorkEmptyOnboarding
+                zh={zh}
+                isAdmin={user.system_role === "admin"}
+                isFiltered={
+                  tasks.length > 0 ||
+                  search.trim().length > 0 ||
+                  filter !== "all"
+                }
+                onResetFilter={() => {
+                  setSearch("");
+                  setFilter("all");
+                }}
               />
             )}
           <ul

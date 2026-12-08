@@ -4,7 +4,7 @@
     "group": "guide",
     "title": "认识 DeerMate",
     "description": "了解工作台、秘书与执行 Agent 的分工，选择你的第一条使用路径。",
-    "updated": "2026-12-07",
+    "updated": "2026-12-08",
     "status": "Alpha",
     "sources": [
       "docs/STATUS.md",
@@ -25,7 +25,8 @@
       "releases/alpha-notes.md",
       "docs/verification/public-alpha-release-2026-11-17.json",
       "frontend/overlay/src/app/page.tsx",
-      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx"
+      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
+      "frontend/overlay/src/components/deermate/i18n/copy.ts"
     ]
   },
   {
@@ -33,7 +34,7 @@
     "group": "guide",
     "title": "开始第一项工作",
     "description": "从交代目标，到检查结果与继续追问。",
-    "updated": "2026-12-07",
+    "updated": "2026-12-08",
     "status": "使用指南",
     "sources": [
       "docs/chat-sessions.md",
@@ -54,6 +55,7 @@
       "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
       "frontend/overlay/src/components/deermate/auth-frame.tsx",
       "frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx",
+      "frontend/overlay/src/components/deermate/patterns/onboarding-surfaces.tsx",
       "frontend/overlay/src/components/deermate/patterns/shell.tsx"
     ]
   },
@@ -101,12 +103,13 @@
     "group": "guide",
     "title": "关于你与记忆管理",
     "description": "管理称呼、时区与长期事实，纠正或遗忘记录。",
-    "updated": "2026-11-12",
+    "updated": "2026-12-07",
     "status": "新账号默认开启",
     "sources": [
       "docs/personal-memory.md",
       "frontend/overlay/src/components/workspace/settings/memory-settings-page.tsx",
       "frontend/overlay/src/components/deermate/personal-memory.tsx",
+      "frontend/overlay/src/components/deermate/patterns/settings-surfaces.tsx",
       "docs/specs/default-secretary-memory-settings.md",
       "docs/verification/default-secretary-memory-2026-11-04.json",
       "docs/verification/default-secretary-memory-cloud-2026-11-04.json",
@@ -445,6 +448,7 @@
       "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
       "frontend/overlay/src/components/deermate/auth-frame.tsx",
       "frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx",
+      "frontend/overlay/src/components/deermate/patterns/settings-surfaces.tsx",
       "frontend/overlay/src/components/deermate/patterns/shell.tsx",
       "backend/internal/controlplane/admin.html",
       "backend/internal/controlplane/authorizations.html"

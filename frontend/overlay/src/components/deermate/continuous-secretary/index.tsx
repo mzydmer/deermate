@@ -93,7 +93,7 @@ export function ContinuousSecretary({
     !config.isError &&
     !error
   )
-    return automation;
+    return automation ? <Card variant="compact">{automation}</Card> : null;
   return (
     <Card
       as="section"

@@ -164,7 +164,7 @@ export default function LoginPage() {
     setLoading(true);
 
     if (!isLogin && !regularSignupAllowed) {
-      setError(t.login.adminSetupRequiredDescription);
+      setError(dmCopy(zh, "auth.adminSetupRequired.desc"));
       setLoading(false);
       return;
     }
@@ -277,7 +277,7 @@ export default function LoginPage() {
               <Badge variant="warning">Setup</Badge>
             </div>
             <Text as="p" size="caption" tone="body">
-              {t.login.adminSetupRequiredDescription}
+              {dmCopy(zh, "auth.adminSetupRequired.desc")}
             </Text>
             <div>
               <Button asChild variant="primary" size="sm">

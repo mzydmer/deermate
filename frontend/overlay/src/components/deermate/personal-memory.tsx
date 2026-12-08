@@ -1,12 +1,13 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain, MoreHorizontal } from "lucide-react";
+import { Brain, MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { dmCopy } from "@/components/deermate/i18n/copy";
 import {
-  Empty,
   ErrorBanner,
+  Heading,
+  InputGroup,
   SectionHeader,
   Skeleton,
 } from "@/components/deermate/ui";
@@ -38,6 +39,7 @@ import {
   useProfile,
 } from "./memory/model";
 import { ProfileForm } from "./memory/profile-form";
+import { MemoryEmptyOnboarding } from "./patterns/onboarding-surfaces";
 import { StatusBadge } from "./ui";
 import { MemorySource, scopeLabel } from "./workspace-memory";
 export { PersonalGreeting } from "./memory/greeting";
@@ -254,27 +256,56 @@ export function PersonalMemoryPanel({
               "personal-memory.preferences.and.requirements.from.your.chats.app.dba997",
             )}
           </Text>
-          <form
-            data-testid="memory-form"
-            className="dm-memory-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setQuery(searchText.trim());
-              setPage(0);
-            }}
-          >
-            <Field>
-              {dmCopy(zh, "personal-memory.search.memory.0a3d11")}
-              <Input
-                value={searchText}
-                maxLength={128}
-                onChange={(e) => setSearchText(e.target.value)}
-              />
+          <div className="dm-memory-toolbar">
+            <form
+              data-testid="memory-form"
+              className="dm-memory-search-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setQuery(searchText.trim());
+                setPage(0);
+              }}
+            >
+              <Field label={dmCopy(zh, "personal-memory.search.memory.0a3d11")}>
+                <InputGroup
+                  prefix={<Search className="size-4" aria-hidden="true" />}
+                >
+                  <Input
+                    value={searchText}
+                    maxLength={128}
+                    placeholder={dmCopy(zh, "memory.search.placeholder")}
+                    onChange={(e) => setSearchText(e.target.value)}
+                  />
+                </InputGroup>
+              </Field>
+              <Button variant="secondary" type="submit">
+                {dmCopy(zh, "personal-memory.search.b3c8cd")}
+              </Button>
+            </form>
+            <Field
+              label={dmCopy(zh, "personal-memory.scope.3ec802")}
+              data-testid="memory-scope-filter"
+              className="dm-memory-scope-filter"
+            >
+              <Select
+                value={scopeFilter}
+                onChange={(e) => setScopeFilter(e.target.value)}
+              >
+                <option value="all">
+                  {dmCopy(zh, "personal-memory.all.bafb97")}
+                </option>
+                <option value="personal">
+                  {dmCopy(zh, "personal-memory.personal.ec8620")}
+                </option>
+                <option value="project:">
+                  {dmCopy(zh, "personal-memory.project.requirements.779053")}
+                </option>
+                <option value="topic:">
+                  {dmCopy(zh, "personal-memory.recent.topics.d6a015")}
+                </option>
+              </Select>
             </Field>
-            <Button variant="secondary" type="submit">
-              {dmCopy(zh, "personal-memory.search.b3c8cd")}
-            </Button>
-          </form>
+          </div>
           {records.isLoading && (
             <Skeleton
               label={dmCopy(zh, "personal-memory.loading.memory..0539a4")}
@@ -289,37 +320,25 @@ export function PersonalMemoryPanel({
             </ErrorBanner>
           )}
           {data?.items.length === 0 && (
-            <Empty
-              title={
-                query
-                  ? dmCopy(zh, "personal-memory.no.matching.facts..fd1b58")
-                  : dmCopy(zh, "personal-memory.no.active.memories.yet..09a057")
-              }
+            <MemoryEmptyOnboarding
+              zh={zh}
+              hasQuery={!!query}
+              onClearQuery={() => {
+                setSearchText("");
+                setQuery("");
+                setPage(0);
+              }}
+              onSelectTemplate={(tpl) => {
+                setEditing(null);
+                setCategory("preference");
+                setContent(tpl);
+                setTimeout(
+                  () => document.getElementById("dm-memory-content")?.focus(),
+                  0,
+                );
+              }}
             />
           )}
-          <Field
-            label={dmCopy(zh, "personal-memory.scope.3ec802")}
-            data-testid="memory-scope-filter"
-            className="dm-memory-scope-filter"
-          >
-            <Select
-              value={scopeFilter}
-              onChange={(e) => setScopeFilter(e.target.value)}
-            >
-              <option value="all">
-                {dmCopy(zh, "personal-memory.all.bafb97")}
-              </option>
-              <option value="personal">
-                {dmCopy(zh, "personal-memory.personal.ec8620")}
-              </option>
-              <option value="project:">
-                {dmCopy(zh, "personal-memory.project.requirements.779053")}
-              </option>
-              <option value="topic:">
-                {dmCopy(zh, "personal-memory.recent.topics.d6a015")}
-              </option>
-            </Select>
-          </Field>
           <ul
             ref={memoryList}
             tabIndex={-1}
@@ -458,84 +477,98 @@ export function PersonalMemoryPanel({
           )}
           <form
             data-testid="memory-form"
-            className="dm-memory-form"
+            className="dm-memory-form dm-memory-editor"
             onSubmit={(event) => {
               event.preventDefault();
               void mutate(editing ? "PATCH" : "POST", editing ?? undefined);
             }}
           >
-            <Field htmlFor="dm-memory-content">
-              {editing
-                ? dmCopy(zh, "personal-memory.correct.this.fact.47fc62")
-                : dmCopy(zh, "personal-memory.what.should.i.remember..46dfc5")}
-            </Field>
-            <Textarea
-              data-testid="memory-content"
-              id="dm-memory-content"
-              value={content}
-              maxLength={1000}
-              disabled={
-                busy ||
-                !!pending.current ||
-                (!editing && !profile.data.memory_enabled)
+            <Heading level={3}>
+              {dmCopy(zh, "memory.editor.heading")}
+            </Heading>
+            <Field
+              label={
+                editing
+                  ? dmCopy(zh, "personal-memory.correct.this.fact.47fc62")
+                  : dmCopy(
+                      zh,
+                      "personal-memory.what.should.i.remember..46dfc5",
+                    )
               }
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={dmCopy(
-                zh,
-                "personal-memory.example.lead.with.the.conclusion.in.your.replies.72152c",
-              )}
-            />
-            <Field>
-              {dmCopy(zh, "personal-memory.type.e1031f")}
-              <Select
-                value={category}
-                disabled={busy || !!pending.current}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                <option value="preference">
-                  {dmCopy(zh, "personal-memory.preference.e60ed5")}
-                </option>
-                <option value="goal">
-                  {dmCopy(zh, "personal-memory.goal.e359c7")}
-                </option>
-                <option value="context">
-                  {dmCopy(zh, "personal-memory.context.3c6367")}
-                </option>
-              </Select>
-            </Field>
-            <div data-testid="memory-actions" className="dm-memory-actions">
-              <Button
-                loading={busy}
-                variant="primary"
-                type="submit"
+              htmlFor="dm-memory-content"
+            >
+              <Textarea
+                data-testid="memory-content"
+                id="dm-memory-content"
+                value={content}
+                maxLength={1000}
                 disabled={
                   busy ||
-                  (!content.trim() && !pending.current) ||
+                  !!pending.current ||
                   (!editing && !profile.data.memory_enabled)
                 }
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={dmCopy(
+                  zh,
+                  "personal-memory.example.lead.with.the.conclusion.in.your.replies.72152c",
+                )}
+              />
+            </Field>
+            <div className="dm-memory-editor-bar">
+              <Field
+                label={dmCopy(zh, "personal-memory.type.e1031f")}
+                className="dm-memory-type-field"
               >
-                {busy
-                  ? dmCopy(zh, "personal-memory.saving..4c8592")
-                  : pending.current
-                    ? dmCopy(
-                        zh,
-                        "personal-memory.reconcile.previous.save.ba5580",
-                      )
-                    : dmCopy(zh, "personal-memory.save.memory.ef7ff2")}
-              </Button>
-              {editing && (
-                <Button
-                  variant="secondary"
-                  type="button"
+                <Select
+                  value={category}
                   disabled={busy || !!pending.current}
-                  onClick={() => {
-                    setEditing(null);
-                    setContent("");
-                  }}
+                  onChange={(e) => setCategory(e.target.value)}
                 >
-                  {dmCopy(zh, "personal-memory.cancel.correction.bd2221")}
+                  <option value="preference">
+                    {dmCopy(zh, "personal-memory.preference.e60ed5")}
+                  </option>
+                  <option value="goal">
+                    {dmCopy(zh, "personal-memory.goal.e359c7")}
+                  </option>
+                  <option value="context">
+                    {dmCopy(zh, "personal-memory.context.3c6367")}
+                  </option>
+                </Select>
+              </Field>
+              <div data-testid="memory-actions" className="dm-memory-actions">
+                <Button
+                  loading={busy}
+                  variant="primary"
+                  type="submit"
+                  disabled={
+                    busy ||
+                    (!content.trim() && !pending.current) ||
+                    (!editing && !profile.data.memory_enabled)
+                  }
+                >
+                  {busy
+                    ? dmCopy(zh, "personal-memory.saving..4c8592")
+                    : pending.current
+                      ? dmCopy(
+                          zh,
+                          "personal-memory.reconcile.previous.save.ba5580",
+                        )
+                      : dmCopy(zh, "personal-memory.save.memory.ef7ff2")}
                 </Button>
-              )}
+                {editing && (
+                  <Button
+                    variant="secondary"
+                    type="button"
+                    disabled={busy || !!pending.current}
+                    onClick={() => {
+                      setEditing(null);
+                      setContent("");
+                    }}
+                  >
+                    {dmCopy(zh, "personal-memory.cancel.correction.bd2221")}
+                  </Button>
+                )}
+              </div>
             </div>
           </form>
           {source && (

@@ -69,13 +69,13 @@ test("AuthFrame renders split-screen showcase vector topology, locale switch, an
   expect(screen.getByTestId("auth-card").textContent).toContain("Form body");
   expect(screen.getByTestId("auth-home-link").getAttribute("href")).toBe("/");
   expect(screen.getByTestId("auth-showcase").textContent).toContain(
-    "私人助手 · 双轨对话",
+    "私人助手 · 边聊边做",
   );
   expect(screen.getByTestId("auth-showcase").textContent).toContain(
-    "长期记忆 · 遗忘屏障",
+    "长期记忆 · 随时可忘",
   );
   expect(screen.getByTestId("auth-showcase").textContent).toContain(
-    "受权设备 · 独立可验",
+    "授权设备 · 结果可验",
   );
 
   const docsLink = screen.getByRole("link", { name: /阅读产品文档/ });
