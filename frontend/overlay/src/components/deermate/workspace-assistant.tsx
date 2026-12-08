@@ -209,7 +209,8 @@ export function WorkspaceAssistant() {
             </ErrorBanner>
           )}
           {!!snapshot.data?.items.length && (
-            <section
+            <Card
+              as="section"
               data-testid="assistant-focus"
               className="dm-assistant-focus"
               aria-labelledby="dm-focus-title"
@@ -332,7 +333,7 @@ export function WorkspaceAssistant() {
                   ))}
                 </ul>
               )}
-            </section>
+            </Card>
           )}
           {user.system_role === "admin" ? (
             <SecretaryConversation userId={owner} zh={zh} />
@@ -348,7 +349,7 @@ export function WorkspaceAssistant() {
             data-testid="assistant-actions assistant-new"
             className="dm-assistant-actions dm-assistant-new"
           >
-            <Button variant="ghost" size="sm" asChild>
+            <Button variant="secondary" size="sm" asChild>
               <Link href="/workspace/chats/new">
                 <MessageSquarePlus size={16} />
                 {dmCopy(zh, "workspace-assistant.start.a.new.topic.666fd8")}
@@ -356,7 +357,7 @@ export function WorkspaceAssistant() {
             </Button>
             <Button
               loading={creating}
-              variant="ghost"
+              variant="secondary"
               size="sm"
               type="button"
               onClick={() => void temporary()}
@@ -429,7 +430,10 @@ export function WorkspaceAssistant() {
                 )}
               </Text>
             )}
-            <Link href="/workspace/memory">
+            <Link
+              href="/workspace/memory"
+              className="inline-flex items-center gap-1.5"
+            >
               {dmCopy(
                 zh,
                 "workspace-assistant.correct.anything.i.get.wrong.7f98a3",

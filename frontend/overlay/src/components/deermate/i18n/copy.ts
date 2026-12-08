@@ -1221,8 +1221,116 @@ export const messages = {
   "landing.cta.rightBtn": ["阅读文档", "Read docs"],
   "landing.footer.brand": ["DeerMate · MIT", "DeerMate · MIT"],
   "landing.footer.login": ["工作台登录", "Workspace sign in"],
+  "auth.nav.home": ["首页", "Home"],
+  "auth.nav.docs": ["阅读产品文档", "Product docs"],
+  "auth.footer.brand": ["DeerMate · MIT", "DeerMate · MIT"],
+  "auth.remember.title": ["保持登录", "Keep me signed in"],
+  "auth.remember.desc": [
+    "下次打开 DeerMate 时尽量保持当前会话，仅保存邮箱，不保存密码。",
+    "Keep your DeerMate session active across browser restarts. Stores your email only, never your password.",
+  ],
+  "auth.login.badge": ["控制台入口", "Console Sign In"],
+  "auth.register.badge": ["创建成员账号", "Create Account"],
+  "auth.login.subtitle": [
+    "登录后进入你的私人 AI 秘书、长期记忆与授权设备工作台。",
+    "Sign in to access your private AI assistant, controllable memory, and scoped machine workspace.",
+  ],
+  "auth.register.subtitle": [
+    "创建账号以打开属于你的对话空间；设备执行权限由管理员授予。",
+    "Create an account for your own conversation workspace; device execution requires admin authorization.",
+  ],
+  "auth.onboarding.heading": ["首次部署指引", "First-Run Guide"],
+  "auth.onboarding.step1.title": ["初始化管理员账号", "Initialize Owner Account"],
+  "auth.onboarding.step1.desc": [
+    "全新实例请前往 /setup 创建首个 Owner 账号。",
+    "On a fresh deployment, visit /setup to create the first Owner account.",
+  ],
+  "auth.onboarding.step2.title": ["配置模型与设备授权", "Connect Models & Machines"],
+  "auth.onboarding.step2.desc": [
+    "进入工作台「设置 → 模型」添加对话模型，按需连接授权设备。",
+    "Open Settings → Models inside the workspace to add a chat model and pair scoped machines.",
+  ],
+  "auth.eyebrow.login": [
+    "DEERMATE / PRIVATE AI CONTROL PLANE",
+    "DEERMATE / PRIVATE AI CONTROL PLANE",
+  ],
+  "auth.eyebrow.setup": [
+    "DEERMATE / OWNER INITIALIZATION",
+    "DEERMATE / OWNER INITIALIZATION",
+  ],
+  "auth.vector.title.login": [
+    "一个私人 AI，统筹你的记忆、Agent 与自有设备。",
+    "One private AI coordinating your memory, agents, and machines.",
+  ],
+  "auth.vector.title.setup": [
+    "初始化你的私人控制面，所有权限从你本人开始。",
+    "Initialize your private control plane — every permission begins with you.",
+  ],
+  "auth.vector.body.login": [
+    "Go 控制面独占会话与作用域鉴权；主对话始终响应，专职 Agent 在你授权的机器异步推进并返回独立验证证据。",
+    "The Go control plane owns sessions and scoped grants; your main chat stays responsive while agents execute on your machines with independent proof.",
+  ],
+  "auth.vector.body.setup": [
+    "首个管理员账号将作为单主权实例的 Owner，统一管理对话模型、长期记忆屏障与受限设备授权。",
+    "The first administrator account acts as the instance Owner governing models, memory barriers, and scoped device grants.",
+  ],
+  "auth.vector.hub": ["Go 边界控制", "Go Control"],
+  "auth.vector.node1": ["私人助手 · 双轨对话", "Assistant · Dual-Track"],
+  "auth.vector.node2": ["长期记忆 · 遗忘屏障", "Memory · Forget Barrier"],
+  "auth.vector.node3": ["受权设备 · 独立可验", "Scoped Machine · Proof"],
+  "auth.vector.pill1": ["Go Boundary", "Go Boundary"],
+  "auth.vector.pill2": ["DeerMem · FTS5", "DeerMem · FTS5"],
+  "auth.vector.pill3": ["SSH · MCP Worker", "SSH · MCP Worker"],
+  "setup.loading": ["正在核对系统初始化状态…", "Checking setup status…"],
+  "setup.badge.init": ["首次部署 · 步骤 1 / 1", "First-Run Setup · Step 1 / 1"],
+  "setup.badge.password": ["安全设置 · 完成初始化", "Security · Complete Setup"],
+  "setup.init.title": ["创建管理员账号", "Create admin account"],
+  "setup.init.subtitle": [
+    "初始化实例的首个 Owner 管理员账号，创建后将直接进入工作台。",
+    "Set up the first Owner administrator account to launch your workspace.",
+  ],
+  "setup.password.title": ["完成管理员账号设置", "Complete admin account setup"],
+  "setup.password.subtitle": [
+    "请绑定真实邮箱并设置新密码以启用完整工作台。",
+    "Set your email address and a new password to finish activating your account.",
+  ],
+  "setup.email": ["管理员邮箱", "Email"],
+  "setup.email.placeholder": ["owner@example.com", "owner@example.com"],
+  "setup.yourEmail": ["邮箱地址", "Your email"],
+  "setup.currentPassword": ["当前密码", "Current password"],
+  "setup.newPassword": ["设置密码", "Password"],
+  "setup.newPassword.placeholder": ["至少 8 位字符", "At least 8 characters"],
+  "setup.confirmPassword": ["确认密码", "Confirm password"],
+  "setup.confirmPassword.placeholder": ["再次输入密码", "Re-enter password"],
+  "setup.submit.init": ["创建管理员并进入工作台", "Create Admin Account"],
+  "setup.submit.creating": ["正在创建管理员…", "Creating account…"],
+  "setup.submit.complete": ["保存并进入工作台", "Complete Setup"],
+  "setup.submit.completing": ["正在完成设置…", "Setting up…"],
+  "setup.error.mismatch": ["两次输入的密码不一致。", "Passwords do not match."],
+  "setup.error.short": [
+    "密码长度至少需要 8 位字符。",
+    "Password must be at least 8 characters.",
+  ],
+  "setup.error.network": [
+    "网络请求失败，请稍后重试。",
+    "Network error. Please try again.",
+  ],
+  "setup.haveAdmin": ["已完成实例初始化？", "Already initialized?"],
+  "setup.goLogin": ["前往登录", "Sign in"],
+  "shell.brand": ["DeerMate", "DeerMate"],
+  "shell.settings": ["打开设置", "Open settings"],
+  "shell.lang": ["EN", "中文"],
+  "shell.lang.label": ["切换界面语言", "Switch language"],
+  "shell.role.admin": ["管理员 · Owner", "Admin · Owner"],
+  "shell.role.member": ["工作台成员", "Member"],
+  "shell.adminConsole": ["管理工作台", "Admin console"],
+  "settings.description": [
+    "根据你的偏好调整 DeerMate 的界面、模型、记忆与工作台行为。",
+    "Customize your DeerMate appearance, models, memory, and workspace behavior.",
+  ],
 } as const;
 export type CopyKey = keyof typeof messages;
 export function dmCopy(zh: boolean, key: CopyKey): string {
   return messages[key][zh ? 0 : 1];
 }
+

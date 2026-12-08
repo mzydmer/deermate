@@ -51,7 +51,10 @@
       "docs/specs/product-documentation.md",
       "docs/verification/repository-doc-links-2026-11-16.json",
       "frontend/overlay/src/app/page.tsx",
-      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx"
+      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
+      "frontend/overlay/src/components/deermate/auth-frame.tsx",
+      "frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx",
+      "frontend/overlay/src/components/deermate/patterns/shell.tsx"
     ]
   },
   {
@@ -439,7 +442,12 @@
       "docs/change-notes/memory-write-confirmation-2026-11-17.md",
       "docs/change-notes/frontend-security-2026-11-17.md",
       "frontend/overlay/src/app/page.tsx",
-      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx"
+      "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
+      "frontend/overlay/src/components/deermate/auth-frame.tsx",
+      "frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx",
+      "frontend/overlay/src/components/deermate/patterns/shell.tsx",
+      "backend/internal/controlplane/admin.html",
+      "backend/internal/controlplane/authorizations.html"
     ]
   }
 ]

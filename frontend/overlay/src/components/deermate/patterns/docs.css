@@ -11,6 +11,7 @@
 .dm-docs-header-actions { display: flex; align-items: center; gap: var(--ds-spacing-sm); }
 .dm-docs-header-actions a { display: inline-flex; align-items: center; gap: var(--ds-spacing-xs); white-space: nowrap; flex-shrink: 0; }
 .dm-docs-brand svg { width: var(--ds-sizes-control-sm); height: var(--ds-sizes-control-sm); }
+.dm-docs-brand img { width: 26px; height: 26px; flex-shrink: 0; object-fit: contain; }
 .dm-docs-brand span { color: var(--ds-colors-body); }
 .dm-docs-layout { display: grid; grid-template-columns: var(--ds-sizes-sidebar) minmax(0, 1fr); }
 .dm-docs-sidebar {

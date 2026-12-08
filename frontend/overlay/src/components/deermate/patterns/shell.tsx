@@ -1,13 +1,16 @@
 "use client";
-import { BookOpen, LayoutDashboard, Moon, Sun } from "lucide-react";
+
+import { BookOpen, Moon, Settings, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
+import { openSettingsDialog } from "@/components/workspace/settings";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
+import { useI18n } from "@/core/i18n/hooks";
 
 import { dmCopy } from "../i18n/copy";
-import { IconButton, Spinner, Text } from "../ui";
+import { Button, IconButton, Spinner, Text } from "../ui";
 import { cn } from "../ui/utils";
 
 export function TopBar({
@@ -21,10 +24,24 @@ export function TopBar({
 }) {
   return (
     <header data-testid="topbar" data-slot="dm-topbar" className="dm-topbar">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
         <WorkspaceSidebarTrigger />
-        <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
-        <Text tone="ink" className="truncate">
+        <Text
+          size="caption"
+          tone="muted"
+          className="hidden shrink-0 min-[600px]:inline"
+        >
+          {dmCopy(zh, "shell.brand")}
+        </Text>
+        <Text
+          size="caption"
+          tone="muted"
+          aria-hidden="true"
+          className="hidden shrink-0 min-[600px]:inline"
+        >
+          /
+        </Text>
+        <Text tone="ink" className="truncate font-medium">
           {title}
         </Text>
         {trailing}
@@ -33,28 +50,49 @@ export function TopBar({
     </header>
   );
 }
-export function HeaderActions({zh,className=""}:{zh:boolean;className?:string}){
+
+export function HeaderActions({
+  zh,
+  className = "",
+}: {
+  zh: boolean;
+  className?: string;
+}) {
+  const { locale, changeLocale } = useI18n();
+  const nextLocale = locale === "zh-CN" ? "en-US" : "zh-CN";
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  return (      <div className={cn("flex items-center gap-2",className)}>
-        <IconButton
-          label={dmCopy(zh, "common.docs")}
-          icon={<BookOpen className="size-4" />}
-          href="/docs"
-        />
-        <IconButton
-          label={dmCopy(zh, "common.theme")}
-          icon={
-            mounted && resolvedTheme === "dark" ? (
-              <Sun className="size-4" />
-            ) : (
-              <Moon className="size-4" />
-            )
-          }
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        />
-      </div>);
+  const dark = mounted && resolvedTheme === "dark";
+
+  return (
+    <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={dmCopy(zh, "shell.lang.label")}
+        className="hidden min-[600px]:inline-flex"
+        onClick={() => changeLocale?.(nextLocale)}
+      >
+        {dmCopy(zh, "shell.lang")}
+      </Button>
+      <IconButton
+        label={dmCopy(zh, "shell.settings")}
+        icon={<Settings className="size-4" />}
+        onClick={() => openSettingsDialog("appearance")}
+      />
+      <IconButton
+        label={dmCopy(zh, "common.docs")}
+        icon={<BookOpen className="size-4" />}
+        href="/docs/guide/overview"
+      />
+      <IconButton
+        label={dmCopy(zh, "common.theme")}
+        icon={dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        onClick={() => setTheme(dark ? "light" : "dark")}
+      />
+    </div>
+  );
 }
 
 export function AppShell({
@@ -72,6 +110,7 @@ export function AppShell({
     </div>
   );
 }
+
 export function RouteProgress() {
   const path = usePathname();
   const [busy, setBusy] = useState(false);
@@ -101,6 +140,7 @@ export function RouteProgress() {
     />
   ) : null;
 }
+
 export function LoadingRow({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-2">

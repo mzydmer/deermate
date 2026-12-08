@@ -12,6 +12,7 @@ import {
 } from "@/components/deermate/ui";
 import {
   Button,
+  Card,
   ConfirmDialog,
   Disclosure,
   DisclosureTrigger,
@@ -297,10 +298,10 @@ export function PersonalMemoryPanel({
             />
           )}
           <Field
+            label={dmCopy(zh, "personal-memory.scope.3ec802")}
             data-testid="memory-scope-filter"
             className="dm-memory-scope-filter"
           >
-            {dmCopy(zh, "personal-memory.scope.3ec802")}
             <Select
               value={scopeFilter}
               onChange={(e) => setScopeFilter(e.target.value)}
@@ -555,9 +556,9 @@ export function PersonalMemoryPanel({
     </>
   );
   return embedded ? (
-    <section data-testid="memory" className="dm-memory">
+    <Card as="section" data-testid="memory" className="dm-memory">
       {contentView}
-    </section>
+    </Card>
   ) : (
     <Disclosure
       data-testid="memory"

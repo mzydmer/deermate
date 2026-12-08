@@ -5,12 +5,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useContext, useEffect, useState } from "react";
 
 import { RememberSessionOption } from "@/components/auth/remember-session-option";
+import { dmCopy } from "@/components/deermate/i18n/copy";
+import { AuthOnboardingSteps } from "@/components/deermate/patterns/auth-showcase";
 import {
+  Badge,
   Button,
+  Card,
   ErrorBanner,
   Field,
   Heading,
   Input,
+  Text,
 } from "@/components/deermate/ui";
 import { AuthDisabledContext, useAuth } from "@/core/auth/AuthProvider";
 import { resolveAuthNextPath } from "@/core/auth/next-path";
@@ -32,7 +37,8 @@ export default function LoginPage() {
   useEffect(() => setHydrated(true), []);
   const searchParams = useSearchParams();
   const { isAuthenticated } = useAuth();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const zh = locale === "zh-CN";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -218,150 +224,167 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex items-center justify-center overflow-x-hidden overflow-y-auto">
-      <div className="w-full space-y-6">
-        <div className="text-center">
-          <Heading level={1}>
-            {isLogin ? t.login.signInTitle : t.login.createAccountTitle}
-          </Heading>
+    <div className="grid w-full gap-6">
+      <div className="grid gap-2">
+        <div>
+          <Badge>
+            {dmCopy(zh, isLogin ? "auth.login.badge" : "auth.register.badge")}
+          </Badge>
         </div>
+        <Heading level={1}>
+          {isLogin ? t.login.signInTitle : t.login.createAccountTitle}
+        </Heading>
+        <Text as="p" tone="body">
+          {dmCopy(
+            zh,
+            isLogin ? "auth.login.subtitle" : "auth.register.subtitle",
+          )}
+        </Text>
+      </div>
 
-        {showSetupStatusUnavailable && (
-          <div role="status" aria-live="polite" className="ps-3">
-            <p className="">{t.login.serviceUnavailableTitle}</p>
-            <p className="mt-1">{t.login.serviceUnavailableDescription}</p>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="mt-3"
-              disabled={setupStatusPhase === "checking"}
-              onClick={() => {
-                setSetupStatusPhase("checking");
-                setSetupStatusAttempt((attempt) => attempt + 1);
-              }}
-            >
-              {setupStatusPhase === "checking"
-                ? t.login.pleaseWait
-                : t.login.retry}
-            </Button>
-          </div>
-        )}
-
-        {systemNeedsAdminSetup && (
-          <div className="ps-3">
-            <p className="">{t.login.adminSetupRequiredTitle}</p>
-            <p className="mt-1">{t.login.adminSetupRequiredDescription}</p>
-            <Link href="/setup" className="mt-2 inline-block">
-              {t.login.createAdminAccount}
-            </Link>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="">
-          <div className="flex flex-col">
-            <Field htmlFor="email" className="">
-              {t.login.email}
-            </Field>
-            <Input
-              disabled={!hydrated}
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t.login.emailPlaceholder}
-              required
-            />
-          </div>
-          <div className="flex flex-col">
-            <Field htmlFor="password" className="">
-              {t.login.password}
-            </Field>
-            <Input
-              disabled={!hydrated}
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={t.login.passwordPlaceholder}
-              required
-              minLength={isLogin ? 6 : 8}
-            />
-          </div>
-
-          <RememberSessionOption
-            checked={rememberMe}
-            onCheckedChange={setRememberMe}
-          />
-
-          {error && <ErrorBanner>{error}</ErrorBanner>}
-
-          <Button
-            variant="primary"
-            type="submit"
-            className="w-full"
-            disabled={loading || !hydrated}
-          >
-            {loading
-              ? t.login.pleaseWait
-              : isLogin
-                ? t.login.signIn
-                : t.login.createAccount}
-          </Button>
-        </form>
-
-        {ssoProviders.length > 0 && (
-          <div className="">
-            {isLogin && (
-              <div className="relative my-4">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full" />
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="px-2">{t.login.orContinueWith}</span>
-                </div>
-              </div>
-            )}
-            {showSsoHint && <p className="text-center">{t.login.ssoHint}</p>}
-            {ssoProviders.map((provider) => (
+      {showSetupStatusUnavailable && (
+        <Card variant="compact" role="status" aria-live="polite">
+          <div className="grid gap-2">
+            <Text tone="ink">{t.login.serviceUnavailableTitle}</Text>
+            <Text as="p" size="caption" tone="body">
+              {t.login.serviceUnavailableDescription}
+            </Text>
+            <div>
               <Button
-                key={provider.id}
                 type="button"
                 variant="secondary"
-                className="w-full"
-                disabled={loading || !hydrated}
+                size="sm"
+                disabled={setupStatusPhase === "checking"}
                 onClick={() => {
-                  window.location.href = `/api/v1/auth/oauth/${provider.id}?next=${encodeURIComponent(redirectPath)}&remember_me=${String(rememberMe)}`;
+                  setSetupStatusPhase("checking");
+                  setSetupStatusAttempt((attempt) => attempt + 1);
                 }}
               >
-                {t.login.continueWith(provider.display_name)}
+                {setupStatusPhase === "checking"
+                  ? t.login.pleaseWait
+                  : t.login.retry}
               </Button>
-            ))}
+            </div>
           </div>
-        )}
+        </Card>
+      )}
 
-        {regularSignupAllowed && (
-          <div className="text-center">
+      {systemNeedsAdminSetup && (
+        <Card variant="compact">
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <Text tone="ink">{t.login.adminSetupRequiredTitle}</Text>
+              <Badge variant="warning">Setup</Badge>
+            </div>
+            <Text as="p" size="caption" tone="body">
+              {t.login.adminSetupRequiredDescription}
+            </Text>
+            <div>
+              <Button asChild variant="primary" size="sm">
+                <Link href="/setup">{t.login.createAdminAccount}</Link>
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <form onSubmit={handleSubmit} className="grid gap-4">
+        <Field label={t.login.email} htmlFor="email">
+          <Input
+            disabled={!hydrated}
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={t.login.emailPlaceholder}
+            required
+          />
+        </Field>
+        <Field label={t.login.password} htmlFor="password">
+          <Input
+            disabled={!hydrated}
+            id="password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={t.login.passwordPlaceholder}
+            required
+            minLength={isLogin ? 6 : 8}
+          />
+        </Field>
+
+        <RememberSessionOption
+          checked={rememberMe}
+          onCheckedChange={setRememberMe}
+        />
+
+        {error && <ErrorBanner>{error}</ErrorBanner>}
+
+        <Button
+          variant="primary"
+          type="submit"
+          className="w-full"
+          disabled={loading || !hydrated}
+        >
+          {loading
+            ? t.login.pleaseWait
+            : isLogin
+              ? t.login.signIn
+              : t.login.createAccount}
+        </Button>
+      </form>
+
+      {ssoProviders.length > 0 && (
+        <div className="grid gap-3">
+          {isLogin && (
+            <div className="flex items-center justify-center">
+              <Text size="caption" tone="muted">
+                {t.login.orContinueWith}
+              </Text>
+            </div>
+          )}
+          {showSsoHint && (
+            <Text as="p" size="caption" tone="body" className="text-center">
+              {t.login.ssoHint}
+            </Text>
+          )}
+          {ssoProviders.map((provider) => (
             <Button
+              key={provider.id}
               type="button"
+              variant="secondary"
+              className="w-full"
+              disabled={loading || !hydrated}
               onClick={() => {
-                setIsLogin(!isLogin);
-                setError("");
-                setShowSsoHint(false);
+                window.location.href = `/api/v1/auth/oauth/${provider.id}?next=${encodeURIComponent(redirectPath)}&remember_me=${String(rememberMe)}`;
               }}
-              className=""
             >
-              {isLogin ? t.login.noAccountSignUp : t.login.haveAccountSignIn}
+              {t.login.continueWith(provider.display_name)}
             </Button>
-          </div>
-        )}
-
-        <div className="text-center">
-          <Link href="/" className="">
-            {t.login.backToHome}
-          </Link>
+          ))}
         </div>
-      </div>
+      )}
+
+      {regularSignupAllowed && (
+        <div className="flex justify-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setIsLogin(!isLogin);
+              setError("");
+              setShowSsoHint(false);
+            }}
+          >
+            {isLogin ? t.login.noAccountSignUp : t.login.haveAccountSignIn}
+          </Button>
+        </div>
+      )}
+
+      {isLogin && (
+        <AuthOnboardingSteps zh={zh} needsSetup={systemNeedsAdminSetup} />
+      )}
     </div>
   );
 }

@@ -14,6 +14,8 @@ import {
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { BrandMarkImage } from "@/components/deermate/brand";
+import { dmCopy } from "@/components/deermate/i18n/copy";
 import { Button, Card, Skeleton, Text } from "@/components/deermate/ui";
 import {
   Dialog,
@@ -104,7 +106,8 @@ type SettingsDialogProps = React.ComponentProps<typeof Dialog> & {
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const { defaultSection = "appearance", ...dialogProps } = props;
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const zh = locale === "zh-CN";
   const { user } = useAuth();
   const isAdmin = user?.system_role === "admin";
   const navigationRef = useRef<HTMLElement>(null);
@@ -211,8 +214,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
         aria-describedby={undefined}
       >
         <DialogHeader className="gap-1">
-          <DialogTitle>{t.settings.title}</DialogTitle>
-          <Text as="p">{t.settings.description}</Text>
+          <div className="flex items-center gap-2.5">
+            <BrandMarkImage size={24} />
+            <DialogTitle>{t.settings.title}</DialogTitle>
+          </div>
+          <Text as="p">{dmCopy(zh, "settings.description")}</Text>
         </DialogHeader>
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 min-[960px]:grid-cols-[var(--ds-sizes-sidebar)_minmax(0,1fr)] min-[960px]:grid-rows-1">
           <Card variant="compact" asChild className="min-w-0 p-2">

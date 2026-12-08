@@ -11,6 +11,7 @@ import {
 } from "@/components/deermate/ui";
 import {
   Button,
+  Card,
   Disclosure,
   DisclosureTrigger,
   Field,
@@ -94,7 +95,8 @@ export function ContinuousSecretary({
   )
     return automation;
   return (
-    <section
+    <Card
+      as="section"
       data-testid="personal-home continuous"
       className="dm-personal-home dm-continuous"
       aria-label={dmCopy(
@@ -526,6 +528,6 @@ export function ContinuousSecretary({
           ))}
       </ul>
       {automation}
-    </section>
+    </Card>
   );
 }

@@ -26,7 +26,7 @@ import {
   toStreamdownComponents,
 } from "@/core/streamdown/components";
 
-import { DeerMark } from "./brand";
+import { BrandMarkImage } from "./brand";
 import pages from "./product-docs.generated.json";
 
 const docComponents = toStreamdownComponents({
@@ -108,9 +108,9 @@ export function DocsShell({ children }: { children: React.ReactNode }) {
       </a>
       <header data-testid="docs-header" className="dm-docs-header">
         <Link data-testid="docs-brand" className="dm-docs-brand" href="/docs">
-          <DeerMark />
+          <BrandMarkImage size={26} />
           <strong>DeerMate</strong>
-          <span>产品文档</span>
+          <span>/ 产品文档</span>
         </Link>
         <div
           data-testid="docs-header-actions"

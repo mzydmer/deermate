@@ -683,6 +683,56 @@ assert(
             },
             meta,
           );
+        await check(
+          "auth_entry",
+          page,
+          async () => {
+            await context.clearCookies();
+            await context.addCookies([
+              { name: "locale", value: "en-US", url: base },
+            ]);
+            await page.goto(base + "/login");
+            await page.getByTestId("auth-card").waitFor();
+            await page.waitForTimeout(150);
+            await geometry(page);
+            await contrast(page);
+            const showcase = page.getByTestId("auth-showcase");
+            assert.equal(
+              await showcase.isVisible(),
+              width >= 960,
+              "auth showcase split-screen visibility must follow 960px breakpoint",
+            );
+            if (width < 600) {
+              const undersized = await page
+                .locator("button:visible")
+                .evaluateAll((nodes) =>
+                  nodes
+                    .filter(
+                      (e) =>
+                        !e.disabled &&
+                        e.getAttribute("aria-hidden") !== "true" &&
+                        e.getAttribute("data-slot") !== "dm-checkbox",
+                    )
+                    .filter((e) => {
+                      const r = e.getBoundingClientRect();
+                      return r.width < 43.9 || r.height < 43.9;
+                    })
+                    .map((e) => ({
+                      label:
+                        e.getAttribute("aria-label") ||
+                        e.textContent.trim().slice(0, 40),
+                      box: e.getBoundingClientRect().toJSON(),
+                    })),
+                );
+              assert.deepEqual(undersized, [], "auth mobile button targets");
+            }
+            await page.screenshot({
+              path: path.join(output, `login-${width}-${theme}.png`),
+              fullPage: true,
+            });
+          },
+          meta,
+        );
         await context.close();
       }
     assert.equal(submissions, 0);

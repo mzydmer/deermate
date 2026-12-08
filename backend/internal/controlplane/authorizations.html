@@ -17,7 +17,8 @@
   <style>
     /* DEERMATE_DESIGN_TOKENS */
     main > header {
-      height: var(--ds-sizes-nav);
+      min-height: var(--ds-sizes-nav);
+      padding-block: var(--ds-spacing-xs);
       margin-top: calc(-1 * var(--dm-page-gutter));
       margin-inline: calc(-1 * var(--dm-page-gutter));
       padding-inline: var(--dm-page-gutter);
@@ -225,6 +226,42 @@
     .wide {
       grid-column: 1/-1;
     }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--ds-spacing-xs);
+      color: var(--dm-foreground);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: var(--ds-rounded-xs);
+      background: var(--dm-primary);
+      color: var(--dm-primary-fg);
+      flex-shrink: 0;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--ds-spacing-sm);
+      flex-wrap: wrap;
+    }
+    .nav-actions a {
+      text-decoration: none;
+      color: var(--ds-colors-body);
+    }
+    .nav-actions a:hover {
+      color: var(--dm-foreground);
+    }
+    .theme-btn {
+      min-height: var(--ds-sizes-control-sm);
+      padding: var(--ds-spacing-xxs) var(--ds-spacing-sm);
+    }
     @media (width < 600px) {
       body { --dm-page-gutter: var(--ds-spacing-md); }
       main {
@@ -242,8 +279,10 @@
       select {
         font-size: var(--ds-typography-body-md-fontSize);
       }
-      button {
+      button,
+      .theme-btn {
         min-height: 44px;
+        min-width: 44px;
       }
       .wide {
         grid-column: auto;
@@ -252,11 +291,26 @@
   </style>
   <main>
     <header>
-      <div>
-        <a href="/workspace">DeerMate</a> <span class="muted"> / 设置</span>
-
+      <div class="nav-actions">
+        <a class="brand" href="/workspace">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M8 8L5.5 4.5V2.5M5.5 4.5L3.5 3.5M16 8L18.5 4.5V2.5M18.5 4.5L20.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="4.5" y="10" width="6" height="4.5" rx="1.5" stroke="currentColor" stroke-width="1.8"/>
+              <rect x="13.5" y="10" width="6" height="4.5" rx="1.5" stroke="currentColor" stroke-width="1.8"/>
+              <line x1="10.5" y1="12" x2="13.5" y2="12" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+          </span>
+          <span>DeerMate</span>
+        </a>
+        <span class="muted">/ Agent 授权</span>
       </div>
-      <a href="/admin">账号管理</a>
+      <div class="nav-actions">
+        <a href="/admin">管理工作台</a>
+        <a href="/docs/guide/overview">产品文档</a>
+        <a href="/workspace">返回工作台 →</a>
+        <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换主题">主题</button>
+      </div>
     </header>
     <h1>Agent 授权</h1>
     <p class="muted">由你决定哪些设备可以执行任务、授权范围及有效期。</p>
@@ -795,6 +849,13 @@
         } catch (e) {
           message(e.message, true);
         }
+      };
+      $("theme-toggle").onclick = () => {
+        const dark = !document.documentElement.classList.contains("dark");
+        document.documentElement.classList.toggle("dark", dark);
+        try {
+          localStorage.setItem("theme", dark ? "dark" : "light");
+        } catch {}
       };
       $("close-pair").onclick = () => $("pair-dialog").close();
       $("close-revoke").onclick = () => $("revoke-dialog").close();

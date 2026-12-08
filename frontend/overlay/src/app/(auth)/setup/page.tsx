@@ -1,10 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { RememberSessionOption } from "@/components/auth/remember-session-option";
-import { Button, ErrorBanner, Field, Input } from "@/components/deermate/ui";
+import { dmCopy } from "@/components/deermate/i18n/copy";
+import { LoadingRow } from "@/components/deermate/patterns/shell";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBanner,
+  Field,
+  Heading,
+  Input,
+  Text,
+} from "@/components/deermate/ui";
 import { getCsrfHeaders } from "@/core/api/fetcher";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { loadRememberLoginPreference } from "@/core/auth/remember-login";
@@ -22,7 +34,8 @@ export default function SetupPage() {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   const { user, isAuthenticated } = useAuth();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const zh = locale === "zh-CN";
   const [mode, setMode] = useState<SetupMode>("loading");
   const [setupStatusAttempt, setSetupStatusAttempt] = useState(0);
 
@@ -72,12 +85,16 @@ export default function SetupPage() {
   }, [isAuthenticated, user, router, setupStatusAttempt]);
 
   // ── Init-admin handler ─────────────────────────────────────────────
-  const handleInitAdmin = async (e: React.SubmitEvent) => {
+  const handleInitAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
     if (newPassword !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(dmCopy(zh, "setup.error.mismatch"));
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError(dmCopy(zh, "setup.error.short"));
       return;
     }
 
@@ -107,23 +124,23 @@ export default function SetupPage() {
 
       router.push("/workspace");
     } catch {
-      setError("Network error. Please try again.");
+      setError(dmCopy(zh, "setup.error.network"));
     } finally {
       setLoading(false);
     }
   };
 
   // ── Change-password handler ────────────────────────────────────────
-  const handleChangePassword = async (e: React.SubmitEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
     if (newPassword !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(dmCopy(zh, "setup.error.mismatch"));
       return;
     }
     if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters");
+      setError(dmCopy(zh, "setup.error.short"));
       return;
     }
 
@@ -153,7 +170,7 @@ export default function SetupPage() {
 
       router.push("/workspace");
     } catch {
-      setError("Network error. Please try again.");
+      setError(dmCopy(zh, "setup.error.network"));
     } finally {
       setLoading(false);
     }
@@ -161,168 +178,98 @@ export default function SetupPage() {
 
   if (mode === "loading") {
     return (
-      <div className="flex items-center justify-center">
-        <p className="">Loading…</p>
+      <div className="flex items-center justify-center py-8">
+        <LoadingRow label={dmCopy(zh, "setup.loading")} />
       </div>
     );
   }
 
   if (mode === "unavailable") {
     return (
-      <div className="flex items-center justify-center px-4">
-        <div className="w-full space-y-4 text-center">
-          <div>
-            <p className="mt-2">{t.login.serviceUnavailableDescription}</p>
-          </div>
-          <div className="flex justify-center gap-3">
-            <Button
-              type="button"
-              onClick={() => {
-                setMode("loading");
-                setSetupStatusAttempt((attempt) => attempt + 1);
-              }}
-            >
-              {t.login.retry}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => router.replace("/login")}
-            >
-              {t.login.signIn}
-            </Button>
-          </div>
+      <Card variant="compact" className="grid gap-4">
+        <div className="grid gap-1">
+          <Heading level={2}>{t.login.serviceUnavailableTitle}</Heading>
+          <Text as="p" tone="body">
+            {t.login.serviceUnavailableDescription}
+          </Text>
         </div>
-      </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
+              setMode("loading");
+              setSetupStatusAttempt((attempt) => attempt + 1);
+            }}
+          >
+            {t.login.retry}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => router.replace("/login")}
+          >
+            {t.login.signIn}
+          </Button>
+        </div>
+      </Card>
     );
   }
 
   // ── Admin initialization form ──────────────────────────────────────
   if (mode === "init_admin") {
     return (
-      <div className="flex items-center justify-center">
-        <div className="w-full space-y-6">
-          <div className="text-center">
-            <p className="mt-2">Create admin account</p>
-            <p className="mt-1">
-              Set up the administrator account to get started.
-            </p>
+      <div className="grid w-full gap-6">
+        <div className="grid gap-2">
+          <div>
+            <Badge variant="info">{dmCopy(zh, "setup.badge.init")}</Badge>
           </div>
-          <form onSubmit={handleInitAdmin} className="">
-            <div className="flex flex-col">
-              <Field htmlFor="email" className="">
-                Email
-              </Field>
-              <Input
-                disabled={!hydrated}
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="flex flex-col">
-              <Field htmlFor="password" className="">
-                Password
-              </Field>
-              <Input
-                disabled={!hydrated}
-                id="password"
-                type="password"
-                placeholder="Password (min. 8 characters)"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                minLength={8}
-              />
-            </div>
-            <div className="flex flex-col">
-              <Field htmlFor="confirmPassword" className="">
-                Confirm Password
-              </Field>
-              <Input
-                disabled={!hydrated}
-                id="confirmPassword"
-                type="password"
-                placeholder="Confirm password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                minLength={8}
-              />
-            </div>
-            <RememberSessionOption
-              checked={rememberMe}
-              onCheckedChange={setRememberMe}
-            />
-            {error && <ErrorBanner>{error}</ErrorBanner>}
-            <Button
-              variant="primary"
-              type="submit"
-              className="w-full"
-              disabled={loading || !hydrated}
-            >
-              {loading ? "Creating account…" : "Create Admin Account"}
-            </Button>
-          </form>
+          <Heading level={1}>{dmCopy(zh, "setup.init.title")}</Heading>
+          <Text as="p" tone="body">
+            {dmCopy(zh, "setup.init.subtitle")}
+          </Text>
         </div>
-      </div>
-    );
-  }
-
-  // ── Change-password form (needs_setup after login) ─────────────────
-  return (
-    <div className="flex items-center justify-center">
-      <div className="w-full space-y-6">
-        <div className="text-center">
-          <p className="mt-2">Complete admin account setup</p>
-          <p className="mt-1">Set your real email and a new password.</p>
-        </div>
-        <form onSubmit={handleChangePassword} className="space-y-4">
-          <Field label={"Your email"}>
+        <form onSubmit={handleInitAdmin} className="grid gap-4">
+          <Field label={dmCopy(zh, "setup.email")} htmlFor="email">
             <Input
               disabled={!hydrated}
+              id="email"
               type="email"
-              placeholder="Your email"
+              placeholder={dmCopy(zh, "setup.email.placeholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
           </Field>
-          <Field label={"Current password"}>
-            <Input
-              disabled={!hydrated}
-              type="password"
-              placeholder="Current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-            />
-          </Field>
-          <Field label={"New password"}>
-            <Input
-              disabled={!hydrated}
-              type="password"
-              placeholder="New password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
-          <Field label={"Confirm new password"}>
-            <Input
-              disabled={!hydrated}
-              type="password"
-              placeholder="Confirm new password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={dmCopy(zh, "setup.newPassword")} htmlFor="password">
+              <Input
+                disabled={!hydrated}
+                id="password"
+                type="password"
+                placeholder={dmCopy(zh, "setup.newPassword.placeholder")}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={8}
+              />
+            </Field>
+            <Field
+              label={dmCopy(zh, "setup.confirmPassword")}
+              htmlFor="confirmPassword"
+            >
+              <Input
+                disabled={!hydrated}
+                id="confirmPassword"
+                type="password"
+                placeholder={dmCopy(zh, "setup.confirmPassword.placeholder")}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                minLength={8}
+              />
+            </Field>
+          </div>
           <RememberSessionOption
             checked={rememberMe}
             onCheckedChange={setRememberMe}
@@ -334,10 +281,106 @@ export default function SetupPage() {
             className="w-full"
             disabled={loading || !hydrated}
           >
-            {loading ? "Setting up…" : "Complete Setup"}
+            {loading
+              ? dmCopy(zh, "setup.submit.creating")
+              : dmCopy(zh, "setup.submit.init")}
           </Button>
         </form>
+        <div className="flex flex-wrap items-center justify-center gap-1">
+          <Text size="caption" tone="muted">
+            {dmCopy(zh, "setup.haveAdmin")}
+          </Text>
+          <Button asChild variant="link" size="sm">
+            <Link href="/login">{dmCopy(zh, "setup.goLogin")}</Link>
+          </Button>
+        </div>
       </div>
+    );
+  }
+
+  // ── Change-password form (needs_setup after login) ─────────────────
+  return (
+    <div className="grid w-full gap-6">
+      <div className="grid gap-2">
+        <div>
+          <Badge variant="info">{dmCopy(zh, "setup.badge.password")}</Badge>
+        </div>
+        <Heading level={1}>{dmCopy(zh, "setup.password.title")}</Heading>
+        <Text as="p" tone="body">
+          {dmCopy(zh, "setup.password.subtitle")}
+        </Text>
+      </div>
+      <form onSubmit={handleChangePassword} className="grid gap-4">
+        <Field label={dmCopy(zh, "setup.yourEmail")} htmlFor="setupEmail">
+          <Input
+            id="setupEmail"
+            disabled={!hydrated}
+            type="email"
+            placeholder={dmCopy(zh, "setup.email.placeholder")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </Field>
+        <Field
+          label={dmCopy(zh, "setup.currentPassword")}
+          htmlFor="currentPassword"
+        >
+          <Input
+            id="currentPassword"
+            disabled={!hydrated}
+            type="password"
+            placeholder={dmCopy(zh, "setup.currentPassword")}
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={dmCopy(zh, "setup.newPassword")} htmlFor="newPassword">
+            <Input
+              id="newPassword"
+              disabled={!hydrated}
+              type="password"
+              placeholder={dmCopy(zh, "setup.newPassword.placeholder")}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              minLength={8}
+            />
+          </Field>
+          <Field
+            label={dmCopy(zh, "setup.confirmPassword")}
+            htmlFor="confirmNewPassword"
+          >
+            <Input
+              id="confirmNewPassword"
+              disabled={!hydrated}
+              type="password"
+              placeholder={dmCopy(zh, "setup.confirmPassword.placeholder")}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+            />
+          </Field>
+        </div>
+        <RememberSessionOption
+          checked={rememberMe}
+          onCheckedChange={setRememberMe}
+        />
+        {error && <ErrorBanner>{error}</ErrorBanner>}
+        <Button
+          variant="primary"
+          type="submit"
+          className="w-full"
+          disabled={loading || !hydrated}
+        >
+          {loading
+            ? dmCopy(zh, "setup.submit.completing")
+            : dmCopy(zh, "setup.submit.complete")}
+        </Button>
+      </form>
     </div>
   );
 }

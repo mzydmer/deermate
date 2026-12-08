@@ -19,6 +19,8 @@
 }
 .dm-sidebar-brand > a > svg,
 .dm-wordmark svg { width: var(--ds-sizes-control-sm); height: var(--ds-sizes-control-sm); flex-shrink: 0; }
+.dm-sidebar-brand > a > img,
+.dm-wordmark img { width: 26px; height: 26px; flex-shrink: 0; object-fit: contain; }
 .dm-sidebar-brand span,
 .dm-sidebar-label {
   max-width: 160px; opacity: 1; overflow: hidden; white-space: nowrap;
@@ -107,10 +109,8 @@
 .dm-memory-list > li > p { grid-column: 1; }
 .dm-memory-list > li > span { grid-column: 1; }
 .dm-memory-list > li > [data-slot="dm-button"] { grid-column: 2; grid-row: 1/3; }
-.dm-memory-check,
-.dm-memory-scope-filter { display: flex; align-items: center; gap: var(--ds-spacing-sm); }
+.dm-memory-check { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-spacing-sm); }
 .dm-memory-scope-filter { max-width: var(--ds-sizes-form); }
-.dm-memory-check { justify-content: space-between; }
 .dm-memory-source,
 .dm-pattern-inspector-sheet { width: var(--ds-sizes-detail); max-width: 100vw; overflow-y: auto; }
 .dm-memory-source-body { display: grid; gap: var(--ds-spacing-md); overflow-wrap: anywhere; }
@@ -138,8 +138,32 @@
   white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--ds-fontFamilies-mono);
   font-size: var(--ds-typography-code-fontSize);
 }
-.dm-auth { min-height: 100dvh; display: grid; place-items: center; padding: var(--ds-spacing-lg); background: var(--ds-colors-canvas-soft); }
+.dm-auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--ds-colors-canvas); }
+.dm-auth-pane { min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; justify-content: space-between; background: var(--ds-colors-canvas); }
+.dm-auth-bar,
+.dm-auth-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ds-spacing-sm);
+  padding: var(--ds-spacing-md) var(--ds-spacing-xl);
+}
+.dm-auth-footer { border-top: var(--ds-borders-thin) solid var(--ds-colors-hairline); }
+.dm-auth-body { flex: 1; display: grid; place-items: center; padding: var(--ds-spacing-xl); }
 .dm-auth-card { width: 100%; max-width: var(--ds-sizes-auth-card); }
+.dm-auth-showcase {
+  min-width: 0; display: flex; align-items: center; justify-content: center;
+  padding: var(--ds-spacing-2xl); border-left: var(--ds-borders-thin) solid var(--ds-colors-hairline);
+  background-color: var(--ds-colors-canvas-soft);
+  background-image:
+    radial-gradient(ellipse 75% 55% at 82% 16%, color-mix(in srgb, var(--ds-colors-gradient-develop-start) 12%, var(--ds-colors-transparent)), var(--ds-colors-transparent) 70%),
+    radial-gradient(ellipse 70% 55% at 16% 88%, color-mix(in srgb, var(--ds-colors-gradient-preview-start) 10%, var(--ds-colors-transparent)), var(--ds-colors-transparent) 70%),
+    radial-gradient(ellipse 55% 45% at 76% 82%, color-mix(in srgb, var(--ds-colors-gradient-ship-end) 9%, var(--ds-colors-transparent)), var(--ds-colors-transparent) 68%);
+}
+.dm-auth-showcase-inner { width: 100%; max-width: 460px; display: grid; gap: var(--ds-spacing-xl); }
+.dm-auth-vector-wrap {
+  border-radius: var(--ds-rounded-lg); border: var(--ds-borders-thin) solid var(--ds-colors-hairline);
+  padding: var(--ds-spacing-md); background: color-mix(in srgb, var(--ds-colors-canvas) 78%, var(--ds-colors-transparent));
+  box-shadow: var(--ds-shadows-level-2);
+}
+.dm-auth-vector { display: block; width: 100%; height: auto; }
 .dm-brand-motion { position: relative; width: var(--ds-sizes-nav); height: var(--ds-sizes-nav); display: inline-block; flex-shrink: 0; }
 .dm-brand-player,
 .dm-brand-fallback { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -150,9 +174,16 @@
   .dm-assistant-grid { grid-template-columns: minmax(0, 1fr); }
   .dm-assistant-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (width < 960px) {
+  .dm-auth { grid-template-columns: minmax(0, 1fr); }
+  .dm-auth-showcase { display: none; }
+}
 @media (width < 600px) {
   .dm-workspace [data-sidebar="menu-button"] { min-height: var(--ds-sizes-touch); }
   .dm-topbar { padding-inline: var(--ds-spacing-sm); }
+  .dm-auth-bar,
+  .dm-auth-body,
+  .dm-auth-footer { padding-inline: var(--ds-spacing-md); }
   .dm-assistant-grid,
   .dm-assistant-memory-page,
   .dm-assistant-work-page { padding: var(--ds-spacing-md); }

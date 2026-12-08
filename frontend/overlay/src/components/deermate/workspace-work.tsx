@@ -109,7 +109,8 @@ export function WorkspaceWork() {
           canRun={user.system_role === "admin"}
           workOnly
         />
-        <section
+        <Card
+          as="section"
           data-testid="native-work"
           className="dm-native-work min-w-0 grid-cols-1"
         >
@@ -261,7 +262,7 @@ export function WorkspaceWork() {
               "workspace-work.shows.executions.from.your.twenty.most.recent.ch.b83e40",
             )}
           </Text>
-        </section>
+        </Card>
       </main>
       <TaskDetail
         task={selected}

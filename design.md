@@ -906,3 +906,5 @@ hover使用配方状态，active按下反馈与持久selected区分。focus-visi
 
 公开根路径 `/` 着陆页直接组合既有 primitives 与 `patterns/landing.css`（保持在既有 `cssBudgetLines` 上限内），全部表面、排版、间距与圆角来自 `--ds-*` token，粒子画布与视频自动播放遵守 `prefers-reduced-motion: reduce`，品牌图标切换采用 `.dm-logo-light` / `.dm-logo-dark`；不混入受保护工作台。
 
+控制台入口（`/login`、`/setup`）在桌面端（`>= 960px`）采用 1:1 左右分栏：左栏使用纯净 `canvas` 承载表单与首次初始化指引，右栏使用既有 `gradient-*` token 经 `color-mix` 构成的柔和品牌网格底与 DeerMate 三节点几何矢量拓扑图（窄屏折叠为单栏表单）。工作台侧栏、设置弹窗、产品文档顶栏与 Go 内嵌管理页顶栏统一对齐品牌标识与中性面包屑层级。
+
