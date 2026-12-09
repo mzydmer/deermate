@@ -28,10 +28,12 @@ type Config struct {
 	RestoreQuarantine bool
 	GitHubSecretHome  string
 	GitHubRepository  string
+	Deployment        string
 }
 
 var restoreMemoryDeletionPath = regexp.MustCompile(`^/api/me/memories/[a-zA-Z0-9_-]+$`)
 var restoreAuthorizationRevocationPath = regexp.MustCompile(`^/api/agent-authorizations/[a-zA-Z0-9_-]+/revocations$`)
+var deploymentMarker = regexp.MustCompile(`^[1-9][0-9]{0,19}/[0-9a-f]{40}$`)
 
 type Server struct {
 	Store           *Store
@@ -47,6 +49,9 @@ type Server struct {
 type sessionKey struct{}
 
 func NewServer(store *Store, cfg Config) (*Server, error) {
+	if cfg.Deployment != "" && !deploymentMarker.MatchString(cfg.Deployment) {
+		return nil, errors.New("invalid deployment identifier")
+	}
 	origin, err := url.Parse(cfg.Origin)
 	if err != nil || origin.Host == "" || origin.User != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Path != "" || origin.RawQuery != "" {
 		return nil, errors.New("invalid canonical origin")
@@ -298,6 +303,9 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	if s.Store.DB.PingContext(ctx) != nil || !s.engine.ready(ctx) {
 		fail(w, 503, "not_ready", "Control plane or runtime not ready")
 		return
+	}
+	if s.cfg.Deployment != "" {
+		w.Header().Set("X-DeerMate-Deployment", s.cfg.Deployment)
 	}
 	respond(w, 200, map[string]string{"status": "ok", "backend": "go", "runtime": "deerflow"})
 }

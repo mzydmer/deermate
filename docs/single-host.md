@@ -102,3 +102,25 @@ edge 使用 host 网络访问 loopback nginx，只增加 `NET_BIND_SERVICE` capa
 使用 Let's Encrypt `shortlived` IP 证书，Caddy 管理签发和自动续期；需接受 CA 订户协议并持续保留证书存储与公网验证端口。当前证书生命周期约 160 小时，首次签发成功不等于已观察到续期。用正常证书校验的外部浏览器和客户端验收 HTTPS、HTTP 跳转、登录和重启保留；不要忽略 TLS 错误。证书失效时应检查 edge 日志、时钟、存储和 80/443 连通性。
 
 回退配置时，先用当前 Compose 停止 `edge`，再恢复 `compose.before-https.yaml` 并运行 `start.sh`，避免旧 edge 容器继续提供公网访问。另一台旧私有节点可保留回退；在新节点产生数据后，回切前还需做新的数据库一致性备份，不能直接用旧快照覆盖新工作。
+
+## 从 GitHub Actions 发布到已初始化的单机实例
+
+[Publish GHCR container images](../.github/workflows/ghcr-images.yml) 继续在 `main` 和版本标签构建、跑全栈冒烟并发布镜像。生产发布需在 Actions 中选择 `main`、保留 `publish` 并勾选 `deploy_production`。任务确认同一提交的 DeerMate checks 已成功，才在 GitHub 创建含四个 GHCR 摘要的生产请求。请求只包含公开发布元数据。
+
+生产主机的定时任务通过出站 HTTPS 读取公开 GitHub API。在已由管理员管理的 `/opt/deermate` 单机包上，从已审阅的版本安装 [定时器](../deploy/single-host/deermate-production.timer)、[服务](../deploy/single-host/deermate-production.service) 及两个 Python 脚本。仓库需要是公开仓库，四个 GHCR 镜像也需要可匿名拉取。原仓库已配置现网 HTTPS 默认地址。其他仓库用 GitHub 仓库变量 `DEERMATE_PRODUCTION_ORIGIN` 指定自己的源地址，例如 `https://example.com`，地址末尾不加斜线。
+
+```sh
+sudo install -d -m 0700 /etc/deermate /opt/deermate/production-ci
+sudo install -m 0600 scripts/production_host.py scripts/production_release.py /opt/deermate/production-ci/
+sudo install -m 0644 deploy/single-host/deermate-production.{service,timer} /etc/systemd/system/
+sudoedit /etc/deermate/production-ci.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now deermate-production.timer
+sudo systemctl start deermate-production.service
+```
+
+在 `production-ci.env` 设置 `DEERMATE_REPOSITORY=OWNER/REPO` 和 `DEERMATE_ORIGIN=https://example.com`。只在可信仓库启用该服务。GitHub 仅需作业内置凭据写入 Deployment，主机无需 GitHub PAT、阿里云 AK/SK 或外部 SSH。主机安装的是固定版本脚本。更新脚本需要重新执行管理员安装步骤。
+
+主机串行处理最近请求，检查原运行对应 `main`、构建成功和镜像 revision。先按摘要拉取镜像，通过磁盘空间和 Compose 配置预检后才停写，将旧数据卷复制到新卷并校验。旧配置和旧卷保留。新版在关闭公网入口期间验证容器、Go 就绪、管理员初始化状态、登录页、工作台和页面 JS。此阶段失败会恢复旧配置并重新启动旧版。重新开放后，Actions 从公网验证同一发布编号和页面，再将 GitHub Deployment 标为成功。
+
+若公网复核失败，请从 `journalctl -u deermate-production.service` 与 Actions 日志确认失败阶段。开放公网后，先核对新卷中的写入再决定回退。若主机留有 `/opt/deermate/production-ci-pending`，按其中的旧配置目录检查当前容器、卷和上次运行情况，完成恢复后再清除记录。预检失败可在纠正原因后重新从 Actions 发起。现有部署包的 DeerFlow 上游版本变更时需要先审阅并更新运行配置。

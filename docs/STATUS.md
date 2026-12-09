@@ -12,7 +12,7 @@
 | 前端安全维护 | 受管 Next 16.4.6 与相应依赖已固定，DeerFlow SHA 不变 | [变更说明](change-notes/frontend-security-2026-11-17.md)、[版本规范](deerflow-version.md) |
 | main 历史 CI | 同 SHA 13/13 成功；这是原运行结果，不表示本次又重跑 | [Actions 44230471271](https://github.com/mzydmer/deermate/actions/runs/44230471271) |
 | 公开 Alpha | `v0.1.0-alpha.1` 已公开；Worker 0.1.0a1，原 source 为 `b9f20fb75162a51102ecc53b0f9cee20d2e30aee`；无公共 OCI 镜像 | [Release](https://github.com/mzydmer/deermate/releases/tag/v0.1.0-alpha.1)、[发行收据](verification/public-alpha-release-2026-11-17.json) |
-| 托管实例 | 本轮升级尚未应用；`https://47.79.234.242/health/ready` 当前返回 `200`（`backend=go`），仍运行本轮推送前版本 | 下方升级优先项；不把本地或 main 当作已部署 |
+| 托管实例 | 2026-12-09 已手动部署 `e6f894d8857c`。容器健康与公网入口通过，管理员初始化状态已核验。生产 CI 使用手动发布和固定摘要，首次由 Actions 切换待验收 | [GHCR 运行](https://github.com/mzydmer/deermate/actions/runs/48079845447)、[单机发布指南](single-host.md) |
 | 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
 | 公开产品首页（/） | 极简科技风公开首页、V3-C 品牌徽标、30 秒概念片弹窗、边聊边做与记忆/恢复图示、五节点架构交互、双 CTA 尾屏、`/login` 与 `/docs` 回首页入口及浅深色 `theme-provider` 已在本地实现并按 `shuorenhua`（说人话）标准清理翻译腔与架构黑话，完成离线单测与五宽双主题合成浏览器核验；尚未部署到托管实例 | [首页实现](../frontend/overlay/src/components/deermate/patterns/landing-page.tsx)、[双语文案](../frontend/overlay/src/components/deermate/i18n/copy.ts)、[design](../design.md) |
@@ -21,11 +21,7 @@
 
 ## 优先恢复与升级
 
-现有托管实例在上次依赖预热期间开始出现 SSH banner 与 HTTPS 超时；当时未切换应用镜像或配置。控制台命令恢复失败，正常重启触发单独身份验证，是否执行成功尚无确认。不能把内存压力、网络或实例状态猜测写成根因。
-
-2026-11-30 再次从本机检查仍超时；本机全局代理/TUN 下阿里云登录域名也出现连接中断。先恢复受支持的控制台访问，核对既有实例状态与操作记录，再检查系统/容器日志、数据和原服务。新建资源、重置系统与重派发未知业务任务不属于本次恢复步骤。
-
-本地升级包和备份/回退、旧列逐值及配置守卫已准备；升级未完成。恢复后先核对旧服务和原账号历史数据，再使用有界构建资源准备镜像、共同冷备、隔离验收和受守卫切换。公网登录/API/页面通过后才补实际部署收据。
+原实例已恢复可用。下一轮生产发布沿用现有实例与数据卷，按 GHCR 摘要预拉、维护停写、复制并校验新卷，再启动和核验应用。详见 [GitHub Actions 发布](single-host.md#从-github-actions-发布到已初始化的单机实例)。
 
 ## 保留的验收边界
 
@@ -37,7 +33,7 @@
 
 ## 下一步
 
-1. 恢复既有实例访问，保留数据，完成本轮 main 的托管升级与公网验收。
+1. 完成首次由 GitHub Actions 触发的托管实例切换和公网验收。
 2. 按 #21 A → B → C 继续剩余专项注册、跨job聚合、Action固定、hooks和guard；导航/七类走读及核心离线入口已本地检查，最终CI需核对同SHA。平台设置与实际效果分别记录。
 3. 按 #22 选择真实交互切片，补正常动效下的快速反向、焦点、遮罩与 hit-testing；保留原 reduce/稳定截图覆盖。
 4. 完成获准的 `trace-demo` 两轮真实 Codex/ARMS 验收，保存脱敏截图，结束后撤销临时 grant。
