@@ -73,7 +73,7 @@ func run() error {
 		return err
 	}
 	defer store.DB.Close()
-	handler, err := controlplane.NewServer(store, controlplane.Config{RuntimeURL: runtimeURL, Origin: env("DEERMATE_ORIGIN", "http://localhost:2026"), AllowedHosts: strings.Split(env("DEERMATE_ALLOWED_HOSTS", "localhost:2026,127.0.0.1:2026,127.0.0.1:8080,control:8080"), ","), JWTSecret: os.Getenv("AUTH_JWT_SECRET"), ContinuousEnabled: env("DEERMATE_CONTINUOUS_ENABLED", "true") == "true", RestoreQuarantine: env("DEERMATE_RESTORE_QUARANTINE", "false") == "true", GitHubRepository: os.Getenv("DEERMATE_GITHUB_REPOSITORY"), GitHubSecretHome: os.Getenv("DEERMATE_GITHUB_SECRET_HOME"), AuthorizationHome: env("DEERMATE_AUTHORIZATION_HOME", filepath.Join(filepath.Dir(filepath.Dir(databasePath)), "agent-authorizations"))})
+	handler, err := controlplane.NewServer(store, controlplane.Config{RuntimeURL: runtimeURL, Deployment: os.Getenv("DEERMATE_DEPLOYMENT"), Origin: env("DEERMATE_ORIGIN", "http://localhost:2026"), AllowedHosts: strings.Split(env("DEERMATE_ALLOWED_HOSTS", "localhost:2026,127.0.0.1:2026,127.0.0.1:8080,control:8080"), ","), JWTSecret: os.Getenv("AUTH_JWT_SECRET"), ContinuousEnabled: env("DEERMATE_CONTINUOUS_ENABLED", "true") == "true", RestoreQuarantine: env("DEERMATE_RESTORE_QUARANTINE", "false") == "true", GitHubRepository: os.Getenv("DEERMATE_GITHUB_REPOSITORY"), GitHubSecretHome: os.Getenv("DEERMATE_GITHUB_SECRET_HOME"), AuthorizationHome: env("DEERMATE_AUTHORIZATION_HOME", filepath.Join(filepath.Dir(filepath.Dir(databasePath)), "agent-authorizations"))})
 	if err != nil {
 		return err
 	}

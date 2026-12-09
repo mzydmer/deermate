@@ -962,3 +962,8 @@ rulesets只读API返回空列表，经典branch protection读取403，当前保�
 - **全站中文产品文案去翻译腔优化（`shuorenhua`）**：按用户指定引入 `MrGeDiao/shuorenhua` 编辑边界（保留全部事实、否定与安全边界、版本号、协议标识 `Go / DeerFlow / DeerMem / SQLite FTS5 / Codex / MCP / SSH / operation_id / secret_ref / v0.1.0-alpha.1` 及责任归属，不新增未经验证声明），系统清理 [copy.ts](../frontend/overlay/src/components/deermate/i18n/copy.ts)、[login/page.tsx](../frontend/overlay/src/app/(auth)/login/page.tsx)（同时修正未初始化提示泄漏上游 `DeerFlow` 名称的问题）与产品指南中的公文腔、生硬名词化与架构黑话（如将首页主标题“统筹你的 Agent 与设备 / 零自动消耗 / 双轨并行，互不阻塞 / 设备与权限主权 / 原文溯源切片 / 单主权实例 / 受权设备”改写为直接自然的中文“连上你的 Agent 与设备 / 闲置不调模型 / 聊天和执行分开走，互不耽误 / 代码与密钥留在自己机器 / 保留原话出处 / 授权设备”，并将模型密钥托管说明收紧为不虚构落盘加密声明的“密钥保存在服务端不在前端暴露”）。
 - **验证与文档同步**：更新 [overview.md](product/guide/overview.md)、[quickstart.md](product/guide/quickstart.md)、[memory.md](product/guide/memory.md)、[changelog.md](product/changelog.md) 与 [catalog.json](product/catalog.json) 并重新生成产品文档索引；通过 `sync_design_tokens.py --check`、`design_gate.py`（95 UI 文件）、`product_docs.py --base 0e9fd505848c`、78 项 Python 设计与文档单测、17 项 Rstest DOM 单测（`landing.dom.test.tsx`、`auth.dom.test.tsx`、`onboarding.dom.test.tsx`、`patterns.dom.test.tsx`）、Next.js 16.4.6 生产构建（177 静态页）、新用户全流程空态与预填交互断言，以及五宽度 × 双主题 **143/143** 项浏览器契约验收与中文渲染截图逐图核对。
 
+
+
+## 2026-12-09 · 单机生产发布接入 Actions
+
+维护者可从现有 GHCR 工作流手动发起生产发布。同一提交的 CI 和全栈冒烟通过后，GitHub 记录四个镜像摘要。主机通过出站 HTTPS 取得请求，以停写的数据卷副本启动新版，并在开放公网入口前检查健康状态。公网就绪响应携带发布编号供 Actions 验证。首次 Actions 实际切换独立验收，配置与回退操作见 [单机指南](single-host.md#从-github-actions-发布到已初始化的单机实例)。
