@@ -12,7 +12,7 @@
 | 前端安全维护 | 受管 Next 16.4.6 与相应依赖已固定，DeerFlow SHA 不变 | [变更说明](change-notes/frontend-security-2026-11-17.md)、[版本规范](deerflow-version.md) |
 | main 历史 CI | 同 SHA 13/13 成功；这是原运行结果，不表示本次又重跑 | [Actions 44230471271](https://github.com/mzydmer/deermate/actions/runs/44230471271) |
 | 公开 Alpha | `v0.1.0-alpha.1` 已公开；Worker 0.1.0a1，原 source 为 `b9f20fb75162a51102ecc53b0f9cee20d2e30aee`；无公共 OCI 镜像 | [Release](https://github.com/mzydmer/deermate/releases/tag/v0.1.0-alpha.1)、[发行收据](verification/public-alpha-release-2026-11-17.json) |
-| 托管实例 | 2026-12-09 已手动部署 `e6f894d8857c`。容器健康与公网入口通过，管理员初始化状态已核验。生产 CI 使用手动发布和固定摘要，首次由 Actions 切换待验收 | [GHCR 运行](https://github.com/mzydmer/deermate/actions/runs/48079845447)、[单机发布指南](single-host.md) |
+| 托管实例 | 2026-12-09 已由 GitHub Actions 按四个固定摘要部署 `e2a2f2f13293`，生产部署编号 `8399441937`。同一提交 13 项检查通过，公网连续三轮验收通过。单机停写切换期间公网探针观察到约 80 秒不可用。 | [生产发布](https://github.com/mzydmer/deermate/actions/runs/48224526716)、[提交检查](https://github.com/mzydmer/deermate/actions/runs/48224516968)、[单机发布指南](single-host.md) |
 | 工程指南 #21 | 导航和首批核心注册表/选择器已实现并本地验证；剩余专项注册、跨job聚合、Action固定、hooks与guard尚未完成 | [Issue 21](https://github.com/mzydmer/deermate/issues/21)、[规格](specs/engineering-verification.md) |
 | 交互提升 #22 | 新增开放问题，已读取验收要求；尚未实施 | [Issue 22](https://github.com/mzydmer/deermate/issues/22)、[design](../design.md) |
 | 公开产品首页（/） | 极简科技风公开首页、V3-C 品牌徽标、30 秒概念片弹窗、边聊边做与记忆/恢复图示、五节点架构交互、双 CTA 尾屏、`/login` 与 `/docs` 回首页入口及浅深色 `theme-provider` 已在本地实现并按 `shuorenhua`（说人话）标准清理翻译腔与架构黑话，完成离线单测与五宽双主题合成浏览器核验；尚未部署到托管实例 | [首页实现](../frontend/overlay/src/components/deermate/patterns/landing-page.tsx)、[双语文案](../frontend/overlay/src/components/deermate/i18n/copy.ts)、[design](../design.md) |
