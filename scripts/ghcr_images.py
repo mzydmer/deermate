@@ -234,7 +234,24 @@ def publish(
         else:
             metadata = json.loads(run(["docker", "image", "inspect", source_ref]))[0]
             digest = extract_repo_digest(metadata["RepoDigests"], registry, component)
-            size = metadata["Size"]
+            # Containerd can report only stored (compressed) content through image inspect.
+            # The smoke run has unpacked the image, so history also measures its mounted layers.
+            history = run(
+                [
+                    "docker",
+                    "image",
+                    "history",
+                    "--human=false",
+                    "--no-trunc",
+                    "--format",
+                    "{{.Size}}",
+                    source_ref,
+                ]
+            )
+            expanded = sum(int(line) for line in history.splitlines())
+            if expanded <= 0:
+                raise ValueError(f"No unpacked layer sizes for {source_ref}")
+            size = max(metadata["Size"], expanded)
         published_images[component] = {
             "primary": source_ref,
             "tags": list(plan["all_tags"]),

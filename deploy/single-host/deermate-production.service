@@ -8,5 +8,5 @@ Requires=docker.service
 Type=oneshot
 EnvironmentFile=/etc/deermate/production-ci.env
 ExecStart=/usr/bin/python3 /opt/deermate/production-ci/production_host.py --bundle /opt/deermate --repository ${DEERMATE_REPOSITORY} --origin ${DEERMATE_ORIGIN}
-TimeoutStartSec=14min
+TimeoutStartSec=4h15min
 UMask=0077

@@ -74,7 +74,7 @@ def replace(path, data):
     os.replace(f.name, path)
 
 
-def request(repository, last_id):
+def request(repository, last_id, *, max_age=timedelta(minutes=10)):
     prefix = "https://api.github.com/repos/" + repository
 
     def get(path):
@@ -91,7 +91,7 @@ def request(repository, last_id):
     if deployment["id"] <= last_id:
         return None
     age = datetime.now(UTC) - datetime.fromisoformat(deployment["created_at"])
-    if not timedelta(0) <= age <= timedelta(minutes=10):
+    if not timedelta(0) <= age <= max_age:
         return None
     require(
         deployment["task"] == TASK
@@ -233,7 +233,7 @@ def verify_running(project, current, images):
             require(any(m.get("Name") == name for m in data["Mounts"]), "Unexpected data mount")
 
 
-def deploy(deploy_id, payload, origin):
+def deploy(deploy_id, payload, origin, *, confirm):
     marker = f"{deploy_id}/{payload['revision']}"
     current = config("--env-file", ".env", "-f", "compose.yaml")
     project = current["name"]
@@ -297,6 +297,8 @@ def deploy(deploy_id, payload, origin):
         "Production port changed",
     )
 
+    # Downloads can take hours. Never stop writers for a canceled or superseded job.
+    confirm()
     require(
         new_home not in run("docker", "volume", "ls", "-q", capture=True).splitlines(),
         "Staging data volume already exists",
@@ -364,7 +366,12 @@ def main():
         if pending is not None:
             deploy_id, payload = pending
             replace(last, f"{deploy_id}\n".encode())
-            deploy(deploy_id, payload, args.origin)
+
+            def confirm():
+                current = request(args.repository, deploy_id - 1, max_age=timedelta(minutes=210))
+                require(current == pending, "Release expired or superseded during image staging")
+
+            deploy(deploy_id, payload, args.origin, confirm=confirm)
 
 
 if __name__ == "__main__":

@@ -193,7 +193,7 @@ def main():
             lambda path: public_get(args.origin, path),
             f"{deploy_id}/{sha}",
             consecutive=3,
-            timeout=15 * 60,
+            timeout=4 * 60 * 60,
             interval=15,
         )
         state = "success"

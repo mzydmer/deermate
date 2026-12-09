@@ -10,6 +10,10 @@ on:
         description: Publish verified images to GHCR
         type: boolean
         default: true
+      reuse_runtime_run:
+        description: Optional successful main publisher whose unchanged frontend and gateway layers are already on the host
+        type: string
+        required: false
       deploy_production:
         description: Deploy this main revision to the production single host after checks pass
         type: boolean
@@ -28,6 +32,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +47,7 @@ jobs:
       - run: python -m pip install -e '.[dev]'
       - name: Lint and run offline GHCR image tests
         run: |
-          ruff check scripts/ghcr_images.py scripts/production_release.py scripts/production_host.py scripts/ack_deploy.py tests/test_ghcr_images.py tests/test_production_release.py
+          ruff check scripts/reuse_runtime_images.py scripts/ghcr_images.py scripts/production_release.py scripts/production_host.py scripts/ack_deploy.py tests/test_ghcr_images.py tests/test_production_release.py
           python -m pytest -q tests/test_ghcr_images.py tests/test_production_release.py tests/test_ack_deploy.py tests/test_single_host.py
       - name: Plan deterministic GHCR image tags
         id: plan
@@ -74,6 +79,14 @@ jobs:
           python scripts/ack_deploy.py init --registry "${{ steps.plan.outputs.registry }}" --context no-cluster --tag "${{ steps.plan.outputs.primary_tag }}"
           python scripts/ack_deploy.py prepare
           python scripts/ack_deploy.py build
+      - name: Reuse verified runtime layers when their inputs are unchanged
+        if: github.event_name == 'workflow_dispatch' && inputs.reuse_runtime_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_RUN: ${{ inputs.reuse_runtime_run }}
+        run: >-
+          python scripts/reuse_runtime_images.py --run "$BASE_RUN"
+          --repository "$GITHUB_REPOSITORY" --plan .deermate/ghcr/plan.json
       - name: Verify full Linux/amd64 single-host stack before publishing
         run: >-
           python scripts/verify_release_workspace.py
@@ -106,6 +119,7 @@ jobs:
             .deermate/ghcr/plan.json
             .deermate/ghcr/workspace-smoke.json
             .deermate/ghcr/publish-receipt.json
+            .deermate/ghcr/runtime-base.json
           include-hidden-files: true
           if-no-files-found: ignore
 
@@ -113,7 +127,7 @@ jobs:
     needs: build-and-publish
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && inputs.deploy_production
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 275
     permissions:
       actions: read
       contents: read

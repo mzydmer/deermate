@@ -107,6 +107,8 @@ edge 使用 host 网络访问 loopback nginx，只增加 `NET_BIND_SERVICE` capa
 
 [Publish GHCR container images](../.github/workflows/ghcr-images.yml) 继续在 `main` 和版本标签构建、跑全栈冒烟并发布镜像。生产发布需在 Actions 中选择 `main`、保留 `publish` 并勾选 `deploy_production`。任务确认同一提交的 DeerMate checks 已成功，才在 GitHub 创建含四个 GHCR 摘要的生产请求。请求只包含公开发布元数据。
 
+生产发布可在 `reuse_runtime_run` 填写主机当前版本的成功 GHCR 运行编号。只有当两次提交的差异全部属于 Go 控制服务、测试或指定发布维护文件时，CI 才从该运行的固定摘要复用 frontend 和 gateway 文件层。CI 记录基础摘要、校验文件层身份，并对最终四个镜像重新执行全栈冒烟。其他变更使用完整构建。
+
 生产主机的定时任务通过出站 HTTPS 读取公开 GitHub API。在已由管理员管理的 `/opt/deermate` 单机包上，从已审阅的版本安装 [定时器](../deploy/single-host/deermate-production.timer)、[服务](../deploy/single-host/deermate-production.service) 及两个 Python 脚本。仓库需要是公开仓库，四个 GHCR 镜像也需要可匿名拉取。原仓库已配置现网 HTTPS 默认地址。其他仓库用 GitHub 仓库变量 `DEERMATE_PRODUCTION_ORIGIN` 指定自己的源地址，例如 `https://example.com`，地址末尾不加斜线。
 
 ```sh
@@ -121,6 +123,6 @@ sudo systemctl start deermate-production.service
 
 在 `production-ci.env` 设置 `DEERMATE_REPOSITORY=OWNER/REPO` 和 `DEERMATE_ORIGIN=https://example.com`。只在可信仓库启用该服务。GitHub 仅需作业内置凭据写入 Deployment，主机无需 GitHub PAT、阿里云 AK/SK 或外部 SSH。主机安装的是固定版本脚本。更新脚本需要重新执行管理员安装步骤。
 
-主机串行处理最近请求，检查原运行对应 `main`、构建成功和镜像 revision。每个未缓存的摘要拉取前，按构建回执的镜像大小预留两倍空间用于下载和解包，并为同盘的数据副本和 800 MiB 运行余量留出空间。空间不足会在停写前退出。通过 Compose 配置预检后才停写，将旧数据卷复制到新卷并校验。旧配置和旧卷保留。新版在关闭公网入口期间验证容器、Go 就绪、管理员初始化状态、登录页、工作台和页面 JS。此阶段失败会恢复旧配置并重新启动旧版。重新开放后，Actions 从公网连续三次验证同一发布编号、页面及其引用的 JS，每次间隔 15 秒，再将 GitHub Deployment 标为成功。
+主机串行处理最近请求，检查原运行对应 `main`、构建成功和镜像 revision。构建机记录镜像存储大小与解包层大小，两者取较大值。每个未缓存摘要拉取前，按该大小预留两倍空间用于下载和解包，并为同盘的数据副本和 800 MiB 运行余量留出空间。空间不足会在停写前退出。下载期间旧版继续服务。主机校验 Compose，并在停写前复核 GitHub 发布任务仍在运行、摘要与 main 未变且请求在 210 分钟内。Actions 提供四小时的公网验收窗口。校验通过后才停写，将旧数据卷复制到新卷并校验。旧配置和旧卷保留。新版在关闭公网入口期间验证容器、Go 就绪、管理员初始化状态、登录页、工作台和页面 JS。此阶段失败会恢复旧配置并重新启动旧版。重新开放后，Actions 从公网连续三次验证同一发布编号、页面及其引用的 JS，每次间隔 15 秒，再将 GitHub Deployment 标为成功。
 
 若公网复核失败，请从 `journalctl -u deermate-production.service` 与 Actions 日志确认失败阶段。开放公网后，先核对新卷中的写入再决定回退。若主机留有 `/opt/deermate/production-ci-pending`，按其中的旧配置目录检查当前容器、卷和上次运行情况，完成恢复后再清除记录。预检失败可在纠正原因后重新从 Actions 发起。现有部署包的 DeerFlow 上游版本变更时需要先审阅并更新运行配置。

@@ -6,6 +6,7 @@ import pytest
 
 from scripts import production_host as host
 from scripts import production_release as release
+from scripts.reuse_runtime_images import unchanged_runtime
 
 REVISION = "a" * 40
 REPOSITORY = "owner/deermate"
@@ -132,5 +133,27 @@ def test_low_space_stops_before_pull_or_cutover(tmp_path, monkeypatch):
     publish["images"]["frontend"]["size_bytes"] = 1024**3
     payload = release.request_payload(publish, smoke, REPOSITORY, REVISION, 1)
     with pytest.raises(ValueError, match="frontend pull needs"):
-        host.deploy(1, payload, "https://example.com")
+        host.deploy(
+            1, payload, "https://example.com", confirm=lambda: pytest.fail("premature cutover")
+        )
     assert not (tmp_path / "production-ci-pending").exists()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "frontend/overlay/src/page.tsx",
+        "pyproject.toml",
+        "src/deermate/worker.py",
+        "docs/assets/readme/deermate-showcase.mp4",
+        "scripts/ack_deploy.py",
+        "README.md",
+        "deploy/ack/gateway-layer.dockerfile",
+        "scripts/frontend_overlay.py",
+        ".dockerignore",
+    ],
+)
+def test_runtime_reuse_falls_back_for_any_runtime_input(path):
+    control_only = ["backend/cmd/deermate/main.go", "scripts/production_host.py"]
+    assert unchanged_runtime(control_only)
+    assert not unchanged_runtime([*control_only, path])

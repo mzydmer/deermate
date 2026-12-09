@@ -125,6 +125,8 @@ def test_publish_and_dry_run_and_summary(tmp_path):
 
     def fake_runner(argv):
         calls.append(argv)
+        if argv[:3] == ["docker", "image", "history"]:
+            return "0\n14000\n2000"
         if argv[:3] == ["docker", "image", "inspect"]:
             source_ref = argv[-1]
             repo = source_ref.rsplit(":", 1)[0]
@@ -140,6 +142,7 @@ def test_publish_and_dry_run_and_summary(tmp_path):
         summary_out=summary_out,
         runner=fake_runner,
     )
+    assert receipt["images"]["frontend"]["size_bytes"] == 16000
     assert receipt["published"] is True
     assert receipt["source_sha"] == SHA
     assert receipt["images"]["gateway"]["digest"] == (
@@ -248,7 +251,7 @@ def test_ghcr_workflow_contract():
     assert workflow["permissions"] == {"contents": "read"}
 
     job = workflow["jobs"]["build-and-publish"]
-    assert job["permissions"] == {"contents": "read", "packages": "write"}
+    assert job["permissions"] == {"contents": "read", "packages": "write", "actions": "read"}
     steps = job["steps"]
     runs = [step.get("run", "") for step in steps]
 
@@ -301,6 +304,8 @@ def test_publish_retries_transient_docker_push_and_fails_after_limit(tmp_path):
             seen_first_push["count"] += 1
             if seen_first_push["count"] == 1:
                 raise subprocess.CalledProcessError(1, argv)
+        if argv[:3] == ["docker", "image", "history"]:
+            return "0\n14000\n2000"
         if argv[:3] == ["docker", "image", "inspect"]:
             repo = argv[-1].rsplit(":", 1)[0]
             return json.dumps([{"RepoDigests": [f"{repo}@sha256:" + "0" * 64], "Size": 12345}])
@@ -315,6 +320,7 @@ def test_publish_retries_transient_docker_push_and_fails_after_limit(tmp_path):
         retry_delay=1.5,
         sleep=delays.append,
     )
+    assert receipt["images"]["frontend"]["size_bytes"] == 16000
     assert receipt["published"] is True
     assert seen_first_push["count"] == 2
     assert delays == [1.5]
