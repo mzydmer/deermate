@@ -14,9 +14,25 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 if __package__:
-    from .production_release import SERVICES, TASK, origin_host, probe, require, validate_payload
+    from .production_release import (
+        SERVICES,
+        TASK,
+        origin_host,
+        probe,
+        require,
+        validate_payload,
+        wait_healthy,
+    )
 else:
-    from production_release import SERVICES, TASK, origin_host, probe, require, validate_payload
+    from production_release import (
+        SERVICES,
+        TASK,
+        origin_host,
+        probe,
+        require,
+        validate_payload,
+        wait_healthy,
+    )
 
 FILES = ("compose.yaml", ".env", "bundle.json")
 DC = ("docker", "compose", "--env-file", ".env", "-f", "compose.yaml")
@@ -241,9 +257,26 @@ def deploy(deploy_id, payload, origin):
     probe(edge)
     probe(direct)
 
-    for service, image in payload["images"].items():
-        run("docker", "pull", "--quiet", "--platform", "linux/amd64", image)
-        meta = json.loads(run("docker", "image", "inspect", image, capture=True))[0]
+    old_home = current["volumes"]["home"]["name"]
+    source = volume_path(old_home)
+    size = int(run("du", "-sb", str(source), capture=True).split()[0])
+    reserve = 800 * 1024**2
+    docker_root = Path(run("docker", "info", "--format", "{{.DockerRootDir}}", capture=True))
+    require(shutil.disk_usage(source).free > size + reserve, "Insufficient rollback space")
+    pull_reserve = reserve + (size if source.stat().st_dev == docker_root.stat().st_dev else 0)
+    # Stage the largest image first while the host has the most headroom.
+    for service in sorted(SERVICES, key=payload["size_bytes"].get, reverse=True):
+        image = payload["images"][service]
+        try:
+            raw = run("docker", "image", "inspect", image, capture=True)
+        except subprocess.CalledProcessError:
+            # Budget space for both downloaded layers and their unpacked contents.
+            needed = 2 * payload["size_bytes"][service] + pull_reserve
+            free = shutil.disk_usage(docker_root).free
+            require(free > needed, f"{service} pull needs {needed} bytes, {free} available")
+            run("docker", "pull", "--quiet", "--platform", "linux/amd64", image)
+            raw = run("docker", "image", "inspect", image, capture=True)
+        meta = json.loads(raw)[0]
         require(
             image in meta["RepoDigests"]
             and meta["Architecture"] == "amd64"
@@ -251,10 +284,7 @@ def deploy(deploy_id, payload, origin):
             f"Published image mismatch for {service}",
         )
 
-    old_home = current["volumes"]["home"]["name"]
-    source = volume_path(old_home)
-    size = int(run("du", "-sb", str(source), capture=True).split()[0])
-    require(shutil.disk_usage(source).free > size + 800 * 1024**2, "Insufficient rollback space")
+    require(shutil.disk_usage(source).free > size + reserve, "Insufficient rollback space")
     stage = Path(tempfile.mkdtemp(prefix=f"ci-{deploy_id}-", dir=Path("releases").resolve()))
     previous = stage / "previous"
     previous.mkdir()
@@ -293,20 +323,21 @@ def deploy(deploy_id, payload, origin):
         verify_running(
             project, config("--env-file", ".env", "-f", "compose.yaml"), payload["images"]
         )
-        probe(direct, marker)
+        wait_healthy(direct, marker)
     except Exception:
         print("Local verification failed; restoring previous configuration", flush=True)
         run(*DC, "stop", "--timeout", "60", "nginx", "frontend", "control", "gateway")
         for path in FILES:
             replace(Path(path), (previous / path).read_bytes())
         run(*DC, "up", "-d", "--pull", "never", "--wait", "--wait-timeout", "240")
-        probe(edge)
+        wait_healthy(edge)
         journal.unlink()
         print("Previous release is healthy", flush=True)
         raise
 
     # Once ingress can accept writes, recovery must reconcile data written to the new volume.
     run(*DC, "start", "edge")
+    wait_healthy(edge, marker)
     journal.unlink()
     print(f"Release {marker} is serving with data volume {new_home}", flush=True)
 

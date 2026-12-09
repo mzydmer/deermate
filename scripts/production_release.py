@@ -26,6 +26,9 @@ def validate_payload(payload, repository):
     require(SHA.fullmatch(revision) and SHA.fullmatch(payload["upstream"]), "Invalid source SHA")
     require(type(payload["run"]) is int and payload["run"] > 0, "Invalid publisher run")
     require(set(payload["images"]) == set(SERVICES), "Expected four runtime images")
+    sizes = payload["size_bytes"]
+    require(set(sizes) == set(SERVICES), "Missing image sizes")
+    require(all(type(n) is int and n > 0 for n in sizes.values()), "Invalid image sizes")
     owner, _ = repository.lower().split("/")
     for service, image in payload["images"].items():
         prefix = f"ghcr.io/{owner}/deermate-{service}@sha256:"
@@ -50,6 +53,9 @@ def request_payload(publish, smoke, repository, revision, run_id):
             "revision": revision,
             "upstream": publish["upstream_commit"],
             "run": run_id,
+            "size_bytes": {
+                service: row["size_bytes"] for service, row in publish["images"].items()
+            },
             "images": {service: row["digest"] for service, row in publish["images"].items()},
         },
         repository,
@@ -80,14 +86,35 @@ def probe(get, marker=None):
         require(headers.get("x-deermate-deployment") == marker, "Rollout is not active yet")
     setup, _ = get("/api/v1/auth/setup-status")
     require(json.loads(setup)["needs_setup"] is False, "Existing administrator is unavailable")
+    assets = set()
     for route in ("/login", "/workspace"):
         html, _ = get(route)
-        asset = re.search(rb'["\'](/_next/static/[^"\'<>\s]+\.js)["\']', html)
-        require(asset is not None, f"Missing frontend JS on {route}")
-        body, headers = get(asset[1].decode("ascii"))
+        page_assets = re.findall(rb'["\'](/_next/static/[^"\'<>\s]+\.js)["\']', html)
+        require(page_assets, f"Missing frontend JS on {route}")
+        assets.update(page_assets)
+    for asset in sorted(assets):
+        body, headers = get(asset.decode("ascii"))
         require(
             body and "javascript" in headers.get("content-type", ""), "Frontend JS is unavailable"
         )
+
+
+def wait_healthy(get, marker=None, *, consecutive=1, timeout=45, interval=3):
+    deadline = time.monotonic() + timeout
+    passed = 0
+    while True:
+        try:
+            probe(get, marker)
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+            passed = 0
+            print(f"Health check pending: {error}", flush=True)
+        else:
+            passed += 1
+            if passed == consecutive:
+                return
+        if time.monotonic() + interval >= deadline:
+            raise TimeoutError("Timed out waiting for sustained deployment health")
+        time.sleep(interval)
 
 
 def public_get(origin, path):
@@ -162,16 +189,15 @@ def main():
     gh(statuses, {"state": "in_progress", "auto_inactive": False})
     state = "failure"
     try:
-        for _ in range(60):
-            try:
-                probe(lambda path: public_get(args.origin, path), f"{deploy_id}/{sha}")
-            except (OSError, ValueError, KeyError):
-                time.sleep(15)
-            else:
-                print(f"Verified readiness, account setup, login, workspace and JS for {sha}")
-                state = "success"
-                break
-        require(state == "success", "Timed out waiting for the exact production rollout")
+        wait_healthy(
+            lambda path: public_get(args.origin, path),
+            f"{deploy_id}/{sha}",
+            consecutive=3,
+            timeout=15 * 60,
+            interval=15,
+        )
+        state = "success"
+        print(f"Verified readiness, account setup, login, workspace and JS for {sha}")
     finally:
         gh(statuses, {"state": state, "environment_url": args.origin, "auto_inactive": False})
 

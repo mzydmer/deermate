@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from scripts import production_host as host
 from scripts import production_release as release
 
 REVISION = "a" * 40
@@ -19,7 +20,10 @@ def receipts():
         "ref": "refs/heads/main",
         "tags": ["main", f"sha-{REVISION[:12]}"],
         "images": {
-            service: {"digest": f"ghcr.io/owner/deermate-{service}@sha256:" + "c" * 64}
+            service: {
+                "digest": f"ghcr.io/owner/deermate-{service}@sha256:" + "c" * 64,
+                "size_bytes": 12345,
+            }
             for service in release.SERVICES
         },
     }
@@ -33,13 +37,16 @@ def receipts():
 
 
 @pytest.mark.parametrize(
-    "wrong", ["revision", "published", "smoke", "mutable", "other_registry", "nested_path"]
+    "wrong",
+    ["revision", "published", "smoke", "mutable", "other_registry", "nested_path", "invalid_size"],
 )
 def test_release_ticket_requires_pinned_successful_publish(wrong):
     publish, smoke = receipts()
     payload = release.request_payload(publish, smoke, REPOSITORY, REVISION, 100)
     assert payload["run"] == 100
-    if wrong == "revision":
+    if wrong == "invalid_size":
+        publish["images"]["frontend"]["size_bytes"] = 0
+    elif wrong == "revision":
         smoke["source_sha"] = "0" * 40
     elif wrong == "published":
         publish["published"] = False
@@ -81,3 +88,49 @@ def test_public_probe_requires_exact_deployment_and_initialized_app(wrong):
         headers["x-deermate-restore-quarantine"] = "true"
     with pytest.raises(ValueError):
         release.probe(routes.__getitem__, marker)
+
+
+def test_intermittent_health_restarts_consecutive_count(monkeypatch):
+    results = iter([True, False, True, True, True])
+
+    def probe(get, marker):
+        assert marker == "expected"
+        if not next(results):
+            raise ValueError("not ready")
+
+    monkeypatch.setattr(release, "probe", probe)
+    release.wait_healthy(None, "expected", consecutive=3, interval=0)
+    assert list(results) == []
+
+
+def test_low_space_stops_before_pull_or_cutover(tmp_path, monkeypatch):
+    services = {s: {"image": s} for s in (*release.SERVICES, "init", "edge")}
+    current = {
+        "name": "deermate-single",
+        "services": services,
+        "volumes": {"home": {"name": "previous", "external": True}},
+    }
+    (tmp_path / "bundle.json").write_text(json.dumps({"port": 2027, "upstream_pin": "b" * 40}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(host, "config", lambda *a: current)
+    monkeypatch.setattr(host, "verify_running", lambda *a: None)
+    monkeypatch.setattr(host, "probe", lambda *a: None)
+    monkeypatch.setattr(host, "volume_path", lambda v: tmp_path)
+    monkeypatch.setattr(host.shutil, "disk_usage", lambda p: type("Disk", (), {"free": 1024**3}))
+
+    def run(*cmd, **kwargs):
+        if cmd[0] == "du":
+            return "1"
+        if cmd[:2] == ("docker", "info"):
+            return str(tmp_path)
+        if cmd[:3] == ("docker", "image", "inspect"):
+            raise host.subprocess.CalledProcessError(1, cmd)
+        pytest.fail(f"Unexpected command: {cmd}")
+
+    monkeypatch.setattr(host, "run", run)
+    publish, smoke = receipts()
+    publish["images"]["frontend"]["size_bytes"] = 1024**3
+    payload = release.request_payload(publish, smoke, REPOSITORY, REVISION, 1)
+    with pytest.raises(ValueError, match="frontend pull needs"):
+        host.deploy(1, payload, "https://example.com")
+    assert not (tmp_path / "production-ci-pending").exists()

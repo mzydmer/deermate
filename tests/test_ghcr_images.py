@@ -128,7 +128,7 @@ def test_publish_and_dry_run_and_summary(tmp_path):
         if argv[:3] == ["docker", "image", "inspect"]:
             source_ref = argv[-1]
             repo = source_ref.rsplit(":", 1)[0]
-            return json.dumps([f"{repo}@sha256:" + "0" * 64])
+            return json.dumps([{"RepoDigests": [f"{repo}@sha256:" + "0" * 64], "Size": 12345}])
         return ""
 
     receipt_out = tmp_path / "publish-receipt.json"
@@ -303,7 +303,7 @@ def test_publish_retries_transient_docker_push_and_fails_after_limit(tmp_path):
                 raise subprocess.CalledProcessError(1, argv)
         if argv[:3] == ["docker", "image", "inspect"]:
             repo = argv[-1].rsplit(":", 1)[0]
-            return json.dumps([f"{repo}@sha256:" + "0" * 64])
+            return json.dumps([{"RepoDigests": [f"{repo}@sha256:" + "0" * 64], "Size": 12345}])
         return ""
 
     receipt = ghcr.publish(

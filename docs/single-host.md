@@ -121,6 +121,6 @@ sudo systemctl start deermate-production.service
 
 在 `production-ci.env` 设置 `DEERMATE_REPOSITORY=OWNER/REPO` 和 `DEERMATE_ORIGIN=https://example.com`。只在可信仓库启用该服务。GitHub 仅需作业内置凭据写入 Deployment，主机无需 GitHub PAT、阿里云 AK/SK 或外部 SSH。主机安装的是固定版本脚本。更新脚本需要重新执行管理员安装步骤。
 
-主机串行处理最近请求，检查原运行对应 `main`、构建成功和镜像 revision。先按摘要拉取镜像，通过磁盘空间和 Compose 配置预检后才停写，将旧数据卷复制到新卷并校验。旧配置和旧卷保留。新版在关闭公网入口期间验证容器、Go 就绪、管理员初始化状态、登录页、工作台和页面 JS。此阶段失败会恢复旧配置并重新启动旧版。重新开放后，Actions 从公网验证同一发布编号和页面，再将 GitHub Deployment 标为成功。
+主机串行处理最近请求，检查原运行对应 `main`、构建成功和镜像 revision。每个未缓存的摘要拉取前，按构建回执的镜像大小预留两倍空间用于下载和解包，并为同盘的数据副本和 800 MiB 运行余量留出空间。空间不足会在停写前退出。通过 Compose 配置预检后才停写，将旧数据卷复制到新卷并校验。旧配置和旧卷保留。新版在关闭公网入口期间验证容器、Go 就绪、管理员初始化状态、登录页、工作台和页面 JS。此阶段失败会恢复旧配置并重新启动旧版。重新开放后，Actions 从公网连续三次验证同一发布编号、页面及其引用的 JS，每次间隔 15 秒，再将 GitHub Deployment 标为成功。
 
 若公网复核失败，请从 `journalctl -u deermate-production.service` 与 Actions 日志确认失败阶段。开放公网后，先核对新卷中的写入再决定回退。若主机留有 `/opt/deermate/production-ci-pending`，按其中的旧配置目录检查当前容器、卷和上次运行情况，完成恢复后再清除记录。预检失败可在纠正原因后重新从 Actions 发起。现有部署包的 DeerFlow 上游版本变更时需要先审阅并更新运行配置。

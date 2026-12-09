@@ -230,17 +230,17 @@ def publish(
                 )
         if dry_run:
             digest = "dry-run"
+            size = None
         else:
-            raw_digests = run(
-                ["docker", "image", "inspect", "--format", "{{json .RepoDigests}}", source_ref]
-            )
-            digests = json.loads(raw_digests or "[]")
-            digest = extract_repo_digest(digests, registry, component)
+            metadata = json.loads(run(["docker", "image", "inspect", source_ref]))[0]
+            digest = extract_repo_digest(metadata["RepoDigests"], registry, component)
+            size = metadata["Size"]
         published_images[component] = {
             "primary": source_ref,
             "tags": list(plan["all_tags"]),
             "refs": refs,
             "digest": digest,
+            "size_bytes": size,
         }
 
     receipt = {
