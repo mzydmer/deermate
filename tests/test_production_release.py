@@ -19,7 +19,7 @@ def receipts():
         "ref": "refs/heads/main",
         "tags": ["main", f"sha-{REVISION[:12]}"],
         "images": {
-            service: {"digest": f"ghcr.io/{REPOSITORY}/deermate-{service}@sha256:" + "c" * 64}
+            service: {"digest": f"ghcr.io/owner/deermate-{service}@sha256:" + "c" * 64}
             for service in release.SERVICES
         },
     }
@@ -32,7 +32,9 @@ def receipts():
     return publish, smoke
 
 
-@pytest.mark.parametrize("wrong", ["revision", "published", "smoke", "mutable", "other_registry"])
+@pytest.mark.parametrize(
+    "wrong", ["revision", "published", "smoke", "mutable", "other_registry", "nested_path"]
+)
 def test_release_ticket_requires_pinned_successful_publish(wrong):
     publish, smoke = receipts()
     payload = release.request_payload(publish, smoke, REPOSITORY, REVISION, 100)
@@ -44,7 +46,11 @@ def test_release_ticket_requires_pinned_successful_publish(wrong):
     elif wrong == "smoke":
         smoke["passed"] = False
     elif wrong == "mutable":
-        publish["images"]["nginx"]["digest"] = f"ghcr.io/{REPOSITORY}/deermate-nginx:main"
+        publish["images"]["nginx"]["digest"] = "ghcr.io/owner/deermate-nginx:main"
+    elif wrong == "nested_path":
+        publish["images"]["nginx"]["digest"] = publish["images"]["nginx"]["digest"].replace(
+            "owner/", "owner/deermate/"
+        )
     elif wrong == "other_registry":
         publish["images"]["nginx"]["digest"] = publish["images"]["nginx"]["digest"].replace(
             "ghcr.io", "other.example"

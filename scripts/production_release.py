@@ -26,8 +26,9 @@ def validate_payload(payload, repository):
     require(SHA.fullmatch(revision) and SHA.fullmatch(payload["upstream"]), "Invalid source SHA")
     require(type(payload["run"]) is int and payload["run"] > 0, "Invalid publisher run")
     require(set(payload["images"]) == set(SERVICES), "Expected four runtime images")
+    owner, _ = repository.lower().split("/")
     for service, image in payload["images"].items():
-        prefix = f"ghcr.io/{repository.lower()}/deermate-{service}@sha256:"
+        prefix = f"ghcr.io/{owner}/deermate-{service}@sha256:"
         require(re.fullmatch(re.escape(prefix) + r"[0-9a-f]{64}", image), "Invalid pinned image")
     return payload
 
