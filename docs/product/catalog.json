@@ -103,14 +103,18 @@
     "group": "guide",
     "title": "关于你与记忆管理",
     "description": "管理称呼、时区与长期事实，纠正或遗忘记录。",
-    "updated": "2026-12-07",
+    "updated": "2026-12-08",
     "status": "新账号默认开启",
     "sources": [
       "docs/personal-memory.md",
       "frontend/overlay/src/components/workspace/settings/memory-settings-page.tsx",
       "frontend/overlay/src/components/deermate/personal-memory.tsx",
+      "frontend/overlay/src/components/deermate/patterns/memory-governance-surfaces.tsx",
+      "frontend/overlay/src/components/deermate/memory/profile-form.tsx",
+      "frontend/overlay/src/components/deermate/memory/model.ts",
       "frontend/overlay/src/components/deermate/patterns/settings-surfaces.tsx",
       "docs/specs/default-secretary-memory-settings.md",
+      "docs/specs/m4-memory-episodes-consolidation.md",
       "docs/verification/default-secretary-memory-2026-11-04.json",
       "docs/verification/default-secretary-memory-cloud-2026-11-04.json",
       "docs/specs/workspace-assistant-v2.md",
@@ -274,10 +278,11 @@
     "group": "technical",
     "title": "记忆、上下文与来源治理",
     "description": "显式事实、有界检索、来源版本与遗忘屏障。",
-    "updated": "2026-11-17",
+    "updated": "2026-12-08",
     "status": "技术方案",
     "sources": [
       "docs/specs/m4-memory-technical-design.md",
+      "docs/specs/m4-memory-episodes-consolidation.md",
       "docs/personal-memory.md",
       "docs/continuous-secretary.md",
       "docs/specs/default-secretary-memory-settings.md",
@@ -290,7 +295,11 @@
       "docs/DOCUMENTATION_POLICY.md",
       "docs/specs/product-documentation.md",
       "docs/verification/repository-doc-links-2026-11-16.json",
-      "docs/change-notes/memory-write-confirmation-2026-11-17.md"
+      "docs/change-notes/memory-write-confirmation-2026-11-17.md",
+      "backend/internal/controlplane/memory_governance.go",
+      "src/deermate/memory_consolidation.py",
+      "src/deermate/memory.py",
+      "frontend/overlay/src/components/deermate/patterns/memory-governance-surfaces.tsx"
     ]
   },
   {
@@ -351,7 +360,7 @@
     "group": "changelog",
     "title": "变更日志",
     "description": "查看产品变化、启用条件和交付范围。",
-    "updated": "2026-12-07",
+    "updated": "2026-12-08",
     "status": "持续更新",
     "sources": [
       "docs/EVOLUTION.md",
@@ -451,7 +460,12 @@
       "frontend/overlay/src/components/deermate/patterns/settings-surfaces.tsx",
       "frontend/overlay/src/components/deermate/patterns/shell.tsx",
       "backend/internal/controlplane/admin.html",
-      "backend/internal/controlplane/authorizations.html"
+      "backend/internal/controlplane/authorizations.html",
+      "docs/specs/m4-memory-episodes-consolidation.md",
+      "backend/internal/controlplane/memory_governance.go",
+      "src/deermate/memory_consolidation.py",
+      "src/deermate/memory.py",
+      "frontend/overlay/src/components/deermate/patterns/memory-governance-surfaces.tsx"
     ]
   }
 ]

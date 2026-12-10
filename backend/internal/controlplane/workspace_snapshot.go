@@ -24,7 +24,10 @@ func (s *Store) initializeWorkspaceSnapshot() error {
  owner TEXT NOT NULL REFERENCES users(id),id TEXT NOT NULL,seen_version TEXT NOT NULL DEFAULT '',
  snoozed_until INTEGER NOT NULL DEFAULT 0,dismissed INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(owner,id));`)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.initializeMemoryGovernance()
 }
 
 func (s *Server) workspaceFocusItems(owner string, now time.Time) ([]workspaceFocus, error) {

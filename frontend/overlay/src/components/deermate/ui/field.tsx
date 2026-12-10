@@ -323,7 +323,7 @@ export function Select({
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           position="popper"
-          className="dm-ui-menu z-50 max-h-80 min-w-40 rounded-ds-md border border-hairline bg-canvas p-1 text-body-sm text-ink shadow-ds-level-3"
+          className="dm-ui-menu z-50 max-h-80 min-w-40 rounded-ds-lg border border-hairline bg-canvas p-1.5 text-body-sm text-ink shadow-ds-level-3"
         >
           <SelectPrimitive.Viewport>
             {choices.map((o) => (
@@ -332,7 +332,7 @@ export function Select({
                 data-value={o.value}
                 value={toRadix(o.value)}
                 disabled={o.disabled}
-                className="dm-ui-menu-item flex cursor-default items-center justify-between gap-3 rounded-ds-md px-3 py-2 outline-none"
+                className="dm-ui-menu-item flex cursor-default items-center justify-between gap-3 rounded-ds-md px-3 py-2 outline-none transition-colors data-[highlighted]:bg-canvas-soft-2"
               >
                 <SelectPrimitive.ItemText>{o.text}</SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator>
@@ -358,7 +358,7 @@ export function InputGroup({
   return (
     <div
       data-slot="dm-input-group"
-      className="dm-ui-input-group flex items-center gap-2 rounded-ds-md border border-control-border bg-canvas px-3"
+      className="dm-ui-input-group flex min-h-ds-control-md items-center gap-2 rounded-ds-md border border-control-border bg-canvas px-3 text-mute shadow-ds-level-1 focus-within:border-hairline-strong focus-within:text-ink"
     >
       {prefix}
       {children}

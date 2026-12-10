@@ -175,7 +175,7 @@ func semanticMemoryCandidate(raw string, c memoryCandidate) (memoryCandidate, bo
 	if len(c.Evidence) < 6 || !strings.Contains(raw, c.Evidence) || !automaticMemorySafe(c.Content) || len(c.Content) > 2000 {
 		return c, false
 	}
-	if c.Category != "preference" && c.Category != "goal" && c.Category != "context" {
+	if c.Category != "preference" && c.Category != "goal" && c.Category != "context" && c.Category != "lesson" {
 		return c, false
 	}
 	if c.Scope == "" {

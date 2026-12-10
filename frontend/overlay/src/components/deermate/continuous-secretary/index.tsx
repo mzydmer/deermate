@@ -109,9 +109,11 @@ export function ContinuousSecretary({
           icon={ListChecks}
           title={<>{dmCopy(zh, "continuous-secretary.work.orders.34ec8a")}</>}
         />
-        <Link href="/workspace/memory">
-          {dmCopy(zh, "continuous-secretary.manage.memory.b84195")}
-        </Link>
+        <Button variant="secondary" size="sm" asChild>
+          <Link href="/workspace/memory">
+            {dmCopy(zh, "continuous-secretary.manage.memory.b84195")}
+          </Link>
+        </Button>
         <Button
           variant="ghost"
           size="sm"

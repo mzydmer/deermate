@@ -49,7 +49,10 @@ export function Disclosure({
       className={className}
     >
       {trigger}
-      <Collapsible.Content className="grid gap-3 py-3">
+      <Collapsible.Content
+        data-slot="dm-disclosure-content"
+        className="grid gap-3 py-3"
+      >
         {parts.filter((v) => v !== trigger)}
       </Collapsible.Content>
     </Collapsible.Root>

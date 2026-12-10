@@ -250,7 +250,7 @@ export function WorkspaceWork() {
                   </div>
                 </div>
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   type="button"
                   onClick={(e) => {

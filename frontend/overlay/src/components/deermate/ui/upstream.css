@@ -40,6 +40,8 @@ body {
   font-family: var(--dm-font-sans);
   font-size: var(--ds-typography-body-sm-fontSize);
   line-height: var(--ds-typography-body-sm-lineHeight);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 ::selection {
   background: var(--ds-colors-selection-bg);

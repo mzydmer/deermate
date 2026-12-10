@@ -263,7 +263,18 @@ class Runtime(BaseHTTPRequestHandler):
                 "scheduled_tasks": {"available": False, "running": False},
             }
         elif path == "/api/models":
-            out = {"models": [], "token_usage": {"enabled": True}}
+            synthetic_model = os.environ.get("DEERMATE_VISUAL_SYNTHETIC_MODEL", "").strip()
+            out = {
+                "models": (
+                    [{"name": synthetic_model, "display_name": f"{synthetic_model} (Demo)"}]
+                    if synthetic_model
+                    else []
+                ),
+                "token_usage": {"enabled": True},
+            }
+        elif path.endswith("/deermate.continuous/actions/capabilities"):
+            synthetic_model = os.environ.get("DEERMATE_VISUAL_SYNTHETIC_MODEL", "").strip()
+            out = {"contract_version": 1, "bounded": bool(synthetic_model)}
         elif path == "/api/mcp/config":
             out = {"mcp_servers": {}}
         elif path.endswith("/threads/search"):
@@ -357,6 +368,82 @@ VALUES(?,
                     if k in data.get("ids", []) and data.get("query", "") in v["content"]
                 ]
             }
+        elif path.endswith("/deermate.memory/actions/consolidate"):
+            run_id = data.get("run_id", "")
+            with sqlite3.connect(work / "runtime.db") as db:
+                row = db.execute(
+                    "SELECT candidate_ids FROM deermate_memory_consolidations WHERE id=?",
+                    (run_id,),
+                ).fetchone()
+                cand_ids = json.loads(row[0]) if row else []
+                lifecycle_by_id = dict(
+                    db.execute(
+                        "SELECT id,lifecycle_state FROM deermate_memory_refs "
+                        "WHERE id IN (SELECT value FROM json_each(?))",
+                        (json.dumps(cand_ids),),
+                    ).fetchall()
+                )
+            prefs = [
+                fid
+                for fid in cand_ids
+                if fid in memories
+                and memories[fid]["category"] == "preference"
+                and lifecycle_by_id.get(fid) == "active"
+            ]
+            actions = []
+            if len(prefs) >= 2:
+                c0 = memories[prefs[0]]["content"]
+                c1 = memories[prefs[1]]["content"]
+                actions.append(
+                    {
+                        "action_kind": "merge",
+                        "source_fact_ids": prefs[:2],
+                        "content": f"{c0.rstrip('。.')}；{c1.rstrip('。.')}。",
+                        "category": "preference",
+                        "scope": "personal",
+                        "evidence": c0[: min(12, len(c0))],
+                        "reason": "合并两条相近的个人回复偏好",
+                    }
+                )
+            lesson_terms = ("不要", "踩坑", "避坑", "注意", "教训")
+            for fid in cand_ids:
+                if fid not in memories:
+                    continue
+                fact = memories[fid]
+                if fact["category"] != "lesson" and any(
+                    tok in fact["content"] for tok in lesson_terms
+                ):
+                    txt = fact["content"]
+                    actions.append(
+                        {
+                            "action_kind": "extract_lesson",
+                            "source_fact_ids": [fid],
+                            "content": txt,
+                            "category": "lesson",
+                            "scope": "personal",
+                            "evidence": txt[: min(12, len(txt))],
+                            "reason": "从工作记录中提炼长期避坑教训",
+                        }
+                    )
+                    break
+            for fid in cand_ids:
+                if lifecycle_by_id.get(fid) == "stale_candidate":
+                    actions.append(
+                        {
+                            "action_kind": "archive_expired",
+                            "source_fact_ids": [fid],
+                            "reason": "关联阶段工作已结束，自动归档为历史记录",
+                        }
+                    )
+                    break
+            raw_result = json.dumps({"actions": actions}, ensure_ascii=False)
+            with sqlite3.connect(work / "runtime.db") as db:
+                db.execute(
+                    "UPDATE deermate_memory_consolidations "
+                    "SET provider_state='completed',raw_result=? WHERE id=?",
+                    (raw_result, run_id),
+                )
+            out = {"known": True, "state": "completed"}
         elif path.endswith("/messages/page"):
             key = path.split("/threads/", 1)[1].split("/", 1)[0]
             if key in owned:

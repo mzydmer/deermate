@@ -10,6 +10,8 @@ export type Profile = {
   memory_enabled: boolean;
   auto_capture_enabled: boolean;
   proactive_enabled: boolean;
+  episode_recall_enabled?: boolean;
+  consolidation_schedule?: "off" | "daily" | "weekly";
   revision: number;
 };
 export type Fact = {
@@ -29,12 +31,94 @@ export type Fact = {
     observed_at: number;
   } | null;
 };
-export type Reference = { id: string; status: string; revision: number };
+export type Reference = {
+  id: string;
+  status: string;
+  revision: number;
+  lifecycle_state?: string;
+  stale_reason?: string;
+};
 export type Operation = { id: string; status: string; fact_id: string };
 export type MemoryPage = {
   items: Fact[];
   references: Reference[];
   total_active: number;
+};
+export type StaleMemoryItem = {
+  id: string;
+  category: string;
+  scope: string;
+  status: string;
+  revision: number;
+  updated_at: number;
+  expires_at?: number;
+  lifecycle_state: string;
+  valid_at?: number;
+  invalid_at?: number;
+  superseded_by?: string;
+  stale_reason?: string;
+  content: string;
+};
+export type StaleMemoryPage = {
+  stale_candidates: StaleMemoryItem[];
+  archived: StaleMemoryItem[];
+};
+export type WorkEpisode = {
+  id: string;
+  work_id: string;
+  thread_id: string;
+  project_label: string;
+  title: string;
+  goal_summary: string;
+  outcome_status: string;
+  validation_status: string;
+  touched_artifacts: string[];
+  open_issues: string;
+  updated_at: number;
+  archived_at: number;
+};
+export type WorkEpisodesPage = {
+  items: WorkEpisode[];
+  fts_degraded?: boolean;
+};
+export type ConsolidationActionRecord = {
+  id: string;
+  run_id: string;
+  action_kind: "merge" | "supersede" | "archive_expired" | "extract_lesson";
+  source_fact_ids: string[];
+  target_fact_id?: string;
+  reason: string;
+  undone_at: number;
+  target_content?: string;
+  source_previews?: string[];
+};
+export type ConsolidationReceipt = {
+  merged: number;
+  superseded: number;
+  archived: number;
+  lessons_added: number;
+  checked: number;
+  remaining?: number;
+  short_circuited?: boolean;
+};
+export type ConsolidationRun = {
+  id: string;
+  trigger_kind: "manual" | "scheduled";
+  status: string;
+  provider_state: string;
+  model_frozen?: string;
+  input_count: number;
+  receipt: ConsolidationReceipt;
+  created_at: number;
+  completed_at?: number;
+  actions: ConsolidationActionRecord[];
+};
+export type ConsolidationsPage = {
+  items: ConsolidationRun[];
+  manual_limit: number;
+  manual_used: number;
+  manual_remaining: number;
+  model_configured: boolean;
 };
 export function invalidateHome(
   cache: ReturnType<typeof useQueryClient>,

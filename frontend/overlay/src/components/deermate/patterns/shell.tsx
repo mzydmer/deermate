@@ -3,7 +3,7 @@
 import { BookOpen, Moon, Settings, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { openSettingsDialog } from "@/components/workspace/settings";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
@@ -88,7 +88,16 @@ export function HeaderActions({
       />
       <IconButton
         label={dmCopy(zh, "common.theme")}
-        icon={dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        icon={
+          <span
+            className="dm-theme-icon relative inline-flex size-4 items-center justify-center"
+            data-theme-dark={dark ? "true" : "false"}
+            aria-hidden="true"
+          >
+            <Sun className="dm-theme-sun size-4" />
+            <Moon className="dm-theme-moon size-4" />
+          </span>
+        }
         onClick={() => setTheme(dark ? "light" : "dark")}
       />
     </div>
@@ -99,11 +108,27 @@ export function AppShell({
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
+  const pathname = usePathname();
+  const prevPath = useRef(pathname);
+  const [entering, setEntering] = useState(false);
+
+  useEffect(() => {
+    if (prevPath.current === pathname) return;
+    prevPath.current = pathname;
+    setEntering(true);
+    const timer = window.setTimeout(() => setEntering(false), 280);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+
   return (
     <div
       {...props}
       data-testid="desk assistant"
       data-slot="dm-app-shell"
+      data-entering={entering ? "true" : "false"}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setEntering(false);
+      }}
       className="dm-desk dm-assistant"
     >
       {children}

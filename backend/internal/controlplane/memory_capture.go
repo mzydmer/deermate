@@ -64,7 +64,7 @@ func explicitMemory(text string) (string, string, bool) {
 	}
 	lower := strings.ToLower(text)
 	prefix := ""
-	for _, p := range []string{"请记住：", "请记住:", "记住：", "记住:", "remember:", "remember that "} {
+	for _, p := range []string{"请记住教训：", "请记住教训:", "记住教训：", "记住教训:", "避坑教训：", "避坑教训:", "请记住：", "请记住:", "记住：", "记住:", "lesson:", "remember:", "remember that "} {
 		if strings.HasPrefix(lower, p) {
 			prefix = p
 			break
@@ -83,10 +83,14 @@ func explicitMemory(text string) (string, string, bool) {
 			return "", "", false
 		}
 	}
+	if strings.Contains(prefix, "教训") || prefix == "lesson:" {
+		return body, "lesson", true
+	}
 	groups := []struct {
 		category string
 		prefixes []string
 	}{
+		{"lesson", []string{"教训是", "以后注意不要", "以后千万不要", "切记不要", "避坑", "never again "}},
 		{"preference", []string{"我偏好", "我喜欢", "我习惯", "我的回复偏好", "以后回答", "以后回复", "回答时", "回复时", "i prefer ", "i like ", "my preference is ", "please answer ", "always answer "}},
 		{"goal", []string{"我的长期目标是", "my long-term goal is "}},
 		{"context", []string{"我正在学习", "i am learning "}},

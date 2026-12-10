@@ -393,7 +393,13 @@ func (s *Server) deliverWork(ctx context.Context, snapshot workRecord) {
 			if result.Accepted || result.Status == "cancel_requested" {
 				target.Data["cancel_requested"] = true
 			}
-			return workPut(tx, &target)
+			if e = workPut(tx, &target); e != nil {
+				return e
+			}
+			if result.Status == "cancelled" {
+				return upsertWorkEpisodeTx(tx, target)
+			}
+			return nil
 		}
 		target.Data["stage"] = result.Status
 		delete(target.Data, "attention")
@@ -437,7 +443,13 @@ func (s *Server) deliverWork(ctx context.Context, snapshot workRecord) {
 				return e
 			}
 		}
-		return workPut(tx, &target)
+		if e = workPut(tx, &target); e != nil {
+			return e
+		}
+		if terminal {
+			return upsertWorkEpisodeTx(tx, target)
+		}
+		return nil
 	})
 }
 func boolText(b bool) string {

@@ -42,7 +42,7 @@ func memoryMayExtract(text string) bool {
 	if strings.ContainsAny(text, "?？") || containsMemoryTerm(text, "按已保存", "你保存的", "我之前说的", "偏好是什么", "偏好有哪些") {
 		return false
 	}
-	strong := containsMemoryTerm(strings.ToLower(text), "偏好", "更喜欢", "喜欢用", "习惯", "以后", "这次", "本次", "长期目标", "我正在", "我在学", "我的目标", "i prefer", "i like", "my goal")
+	strong := containsMemoryTerm(strings.ToLower(text), "偏好", "更喜欢", "喜欢用", "习惯", "以后", "这次", "本次", "长期目标", "我正在", "我在学", "我的目标", "教训", "踩坑", "避坑", "千万不要", "注意不要", "i prefer", "i like", "my goal")
 	project := strings.Contains(text, "项目") && containsMemoryTerm(text, "采用", "使用", "保持", "改为", "必须", "统一用")
 	return automaticMemorySafe(text) && !containsMemoryTerm(text, "哪个", "哪种", "喜欢什么", "是否喜欢") && (strong || project)
 }
@@ -85,6 +85,8 @@ func naturalMemories(text string) []memoryCandidate {
 				c.Scope, c.Category, c.Project = "project", "context", label
 				c.Slot = ""
 			}
+		case strings.HasPrefix(part, "以后注意不要"), strings.HasPrefix(part, "以后千万不要"), strings.HasPrefix(part, "切记不要"), strings.HasPrefix(part, "避坑"), strings.HasPrefix(part, "教训是"):
+			c.Category = "lesson"
 		case strings.HasPrefix(part, "以后") && containsMemoryTerm(part, "回答", "回复", "答复", "结论", "文档", "说明", "写作"):
 			c.Slot = "response_style"
 			if containsMemoryTerm(part, "文档", "说明") {

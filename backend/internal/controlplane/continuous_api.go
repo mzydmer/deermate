@@ -378,6 +378,9 @@ func (s *Server) workAction(w http.ResponseWriter, r *http.Request) {
 				if err = workPut(tx, &v); err != nil {
 					return err
 				}
+				if err = upsertWorkEpisodeTx(tx, v); err != nil {
+					return err
+				}
 				out = newWork(owner, "operation", "settled", v.ID, map[string]any{"kind": "cancel", "status": "cancelled_before_dispatch", "_request_hash": workHash([]any{v.ID, b.Action, b.Text})})
 				if err = workPut(tx, &out); err != nil {
 					return err
@@ -417,6 +420,11 @@ func (s *Server) workAction(w http.ResponseWriter, r *http.Request) {
 		}
 		if e = workPut(tx, &v); e != nil {
 			return e
+		}
+		if b.Action == "close" {
+			if e = upsertWorkEpisodeTx(tx, v); e != nil {
+				return e
+			}
 		}
 		out = newWork(owner, "operation", "settled", v.ID, map[string]any{"kind": b.Action, "_request_hash": workHash([]any{v.ID, b.Action, b.Text})})
 		if e = workPut(tx, &out); e != nil {

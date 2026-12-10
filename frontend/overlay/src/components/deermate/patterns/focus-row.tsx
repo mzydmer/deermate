@@ -33,7 +33,7 @@ export function FocusRow({
       as="li"
       variant="compact"
       data-testid="focus-card"
-      className="flex min-w-0 items-center gap-3 bg-canvas-soft py-3"
+      className="dm-focus-row flex min-w-0 items-center gap-3 rounded-ds-lg bg-canvas p-4 transition-colors hover:border-hairline-strong"
     >
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">

@@ -12,6 +12,7 @@ import (
 
 func (s *Server) memoryRoutes() {
 	s.workspaceMemoryRoutes()
+	s.memoryGovernanceRoutes()
 	s.mux.HandleFunc("GET /api/me/workspace-snapshot", s.protected(false, s.workspaceSnapshot))
 	s.mux.HandleFunc("POST /api/me/workspace-feedback", s.protected(false, s.workspaceFeedback))
 	s.mux.HandleFunc("GET /api/me/memory-activity", s.protected(false, s.memoryActivity))
@@ -81,12 +82,14 @@ func (s *Server) personalProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "PATCH" {
 		var body struct {
-			DisplayName        *string `json:"display_name"`
-			Timezone           *string `json:"timezone"`
-			MemoryEnabled      *bool   `json:"memory_enabled"`
-			AutoCaptureEnabled *bool   `json:"auto_capture_enabled"`
-			ProactiveEnabled   *bool   `json:"proactive_enabled"`
-			ExpectedRevision   int64   `json:"expected_revision"`
+			DisplayName           *string `json:"display_name"`
+			Timezone              *string `json:"timezone"`
+			MemoryEnabled         *bool   `json:"memory_enabled"`
+			AutoCaptureEnabled    *bool   `json:"auto_capture_enabled"`
+			ProactiveEnabled      *bool   `json:"proactive_enabled"`
+			EpisodeRecallEnabled  *bool   `json:"episode_recall_enabled"`
+			ConsolidationSchedule *string `json:"consolidation_schedule"`
+			ExpectedRevision      int64   `json:"expected_revision"`
 		}
 		if !decode(w, r, &body) {
 			return
@@ -106,7 +109,13 @@ func (s *Server) personalProfile(w http.ResponseWriter, r *http.Request) {
 		if body.ProactiveEnabled != nil {
 			p.ProactiveEnabled = *body.ProactiveEnabled
 		}
-		if body.MemoryEnabled != nil || body.AutoCaptureEnabled != nil || body.ProactiveEnabled != nil {
+		if body.EpisodeRecallEnabled != nil {
+			p.EpisodeRecallEnabled = *body.EpisodeRecallEnabled
+		}
+		if body.ConsolidationSchedule != nil {
+			p.ConsolidationSchedule = *body.ConsolidationSchedule
+		}
+		if body.MemoryEnabled != nil || body.AutoCaptureEnabled != nil || body.ProactiveEnabled != nil || body.EpisodeRecallEnabled != nil || body.ConsolidationSchedule != nil {
 			p.PolicyOrigin, p.PolicyVersion = "user_choice", 2
 		}
 		p, err = s.Store.UpdatePersonalProfile(r.Context(), p, body.ExpectedRevision)

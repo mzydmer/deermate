@@ -1,10 +1,46 @@
+:root {
+  --duration-micro: 80ms;
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --distance-micro: 4px;
+  --scale-press: 0.97;
+  --scale-medium: 0.97;
+  --scale-tiny: 0.99;
+  --blur-small: 4px;
+  --blur-medium: 8px;
+}
+
+[data-slot="dm-heading"] {
+  text-wrap: balance;
+}
+p[data-slot="dm-text"] {
+  text-wrap: pretty;
+}
+[data-slot="dm-badge"],
+.t-tab {
+  font-variant-numeric: tabular-nums;
+}
+
 .dm-ui-button {
   cursor: pointer;
   transition:
-    background-color var(--ds-motion-feedback),
-    border-color var(--ds-motion-feedback),
-    color var(--ds-motion-feedback),
-    opacity var(--ds-motion-feedback);
+    background-color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    border-color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    box-shadow var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    transform var(--duration-micro) var(--ease-smooth-out, ease),
+    opacity var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease);
+}
+.dm-ui-button:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+}
+.dm-ui-button[data-variant="primary"] {
+  box-shadow: var(--ds-shadows-level-2);
+}
+.dm-ui-button[data-variant="secondary"] {
+  box-shadow: var(--ds-shadows-level-1);
+}
+.dm-ui-button:is([data-variant="primary"], [data-variant="secondary"]):hover:not(:disabled) {
+  box-shadow: var(--ds-shadows-level-2);
 }
 .dm-ui-button:disabled,
 .dm-ui-button[aria-disabled="true"] {
@@ -16,8 +52,62 @@
 }
 .dm-ui-button:is([data-variant="secondary"], [data-variant="ghost"]):hover,
 .dm-ui-menu-item:focus,
-.dm-ui-segment[data-state="active"] {
+.dm-ui-menu-item[data-highlighted] {
   background: var(--ds-colors-canvas-soft-2);
+}
+.dm-ui-segment {
+  transition:
+    background-color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    box-shadow var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    transform var(--duration-micro) var(--ease-smooth-out, ease);
+}
+.dm-ui-segment:active {
+  transform: scale(var(--scale-press));
+}
+.dm-ui-segment[data-state="active"] {
+  background: var(--ds-colors-canvas);
+  color: var(--ds-colors-ink);
+  box-shadow: var(--ds-shadows-level-2);
+}
+.dm-ui-input,
+.dm-ui-input-group,
+[data-slot="dm-select"] {
+  transition:
+    border-color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    box-shadow var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease),
+    background-color var(--duration-quick, var(--ds-motion-feedback)) var(--ease-smooth-out, ease);
+}
+.dm-ui-input:hover:not(:disabled),
+.dm-ui-input-group:hover,
+[data-slot="dm-select"]:hover:not(:disabled) {
+  border-color: var(--ds-colors-hairline-strong);
+}
+[data-slot="dm-select"] svg {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+[data-slot="dm-select"][data-state="open"] svg {
+  transform: rotate(180deg);
+}
+.dm-ui-menu[data-state="open"] {
+  animation: dm-menu-open var(--duration-fast) var(--ease-smooth-out) both;
+}
+.dm-ui-menu[data-state="closed"] {
+  animation: dm-menu-close var(--duration-quick) var(--ease-smooth-out) both;
+}
+@keyframes dm-menu-open {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--distance-micro) * -1)) scale(var(--scale-medium));
+    filter: blur(var(--blur-small));
+  }
+}
+@keyframes dm-menu-close {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--distance-micro) * -1)) scale(var(--scale-medium));
+    filter: blur(var(--blur-small));
+  }
 }
 .dm-ui-icon-button {
   width: var(--ds-sizes-control-md);
@@ -43,15 +133,56 @@
   border: 0;
   padding: var(--ds-spacing-none);
 }
+.dm-ui-disclosure-trigger > svg {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
 .dm-ui-disclosure-trigger[data-state="open"] > svg {
   transform: rotate(90deg);
 }
+[data-slot="dm-disclosure-content"][data-state="open"] {
+  animation: dm-disclosure-open var(--duration-fast) var(--ease-smooth-out) both;
+}
+[data-slot="dm-disclosure-content"][data-state="closed"] {
+  animation: dm-disclosure-close var(--duration-quick) var(--ease-smooth-out) both;
+}
+@keyframes dm-disclosure-open {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--distance-micro) * -1));
+    filter: blur(var(--blur-small));
+  }
+}
+@keyframes dm-disclosure-close {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--distance-micro) * -1));
+  }
+}
+.dm-ui-switch-track {
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    border-color var(--duration-fast) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.dm-ui-switch-thumb {
+  box-shadow: var(--ds-shadows-level-1);
+  transition:
+    transform var(--duration-fast) var(--ease-bounce),
+    background-color var(--duration-quick) var(--ease-smooth-out);
+}
 .dm-ui-switch[data-state="checked"] .dm-ui-switch-track {
   background: var(--ds-colors-primary);
+  border-color: var(--ds-colors-primary);
 }
 .dm-ui-switch[data-state="checked"] .dm-ui-switch-thumb {
   transform: translateX(16px);
   background: var(--ds-colors-on-primary);
+}
+.dm-ui-switch:active:not(:disabled) .dm-ui-switch-thumb {
+  transform: scale(0.92);
+}
+.dm-ui-switch[data-state="checked"]:active:not(:disabled) .dm-ui-switch-thumb {
+  transform: translateX(16px) scale(0.92);
 }
 .dm-ui-spinner {
   animation: dm-ui-spin 1s linear infinite;
@@ -81,7 +212,17 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .dm-ui-button,
-  .dm-ui-spinner {
+  .dm-ui-spinner,
+  .dm-ui-input,
+  .dm-ui-input-group,
+  [data-slot="dm-select"],
+  [data-slot="dm-select"] svg,
+  .dm-ui-segment,
+  .dm-ui-menu,
+  .dm-ui-disclosure-trigger > svg,
+  [data-slot="dm-disclosure-content"],
+  .dm-ui-switch-track,
+  .dm-ui-switch-thumb {
     animation: none;
     transition: none;
   }

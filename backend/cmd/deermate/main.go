@@ -83,6 +83,7 @@ func run() error {
 	go handler.RunMemoryQueue(ctx)
 	go handler.RunMemoryExtractionQueue(ctx)
 	go handler.RunMemoryHistoryQueue(ctx)
+	go handler.RunMemoryConsolidationQueue(ctx)
 	go handler.RunContinuousQueue(ctx)
 	done := make(chan struct{})
 	go func() {

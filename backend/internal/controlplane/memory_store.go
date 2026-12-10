@@ -14,30 +14,40 @@ import (
 // Memory bodies live in DeerMem. An operation payload is a temporary delivery
 // envelope, erased on completion/invalidation; references are not a second fact store.
 type PersonalProfile struct {
-	Owner              string `json:"owner"`
-	DisplayName        string `json:"display_name"`
-	Timezone           string `json:"timezone"`
-	MemoryEnabled      bool   `json:"memory_enabled"`
-	AutoCaptureEnabled bool   `json:"auto_capture_enabled"`
-	ProactiveEnabled   bool   `json:"proactive_enabled"`
-	Revision           int64  `json:"revision"`
-	PolicyRevision     int64  `json:"policy_revision"`
-	DeletionRevision   int64  `json:"deletion_revision"`
-	PolicyOrigin       string `json:"policy_origin"`
-	PolicyVersion      int    `json:"policy_version"`
+	Owner                 string `json:"owner"`
+	DisplayName           string `json:"display_name"`
+	Timezone              string `json:"timezone"`
+	MemoryEnabled         bool   `json:"memory_enabled"`
+	AutoCaptureEnabled    bool   `json:"auto_capture_enabled"`
+	ProactiveEnabled      bool   `json:"proactive_enabled"`
+	EpisodeRecallEnabled  bool   `json:"episode_recall_enabled"`
+	ConsolidationSchedule string `json:"consolidation_schedule"`
+	Revision              int64  `json:"revision"`
+	PolicyRevision        int64  `json:"policy_revision"`
+	DeletionRevision      int64  `json:"deletion_revision"`
+	PolicyOrigin          string `json:"policy_origin"`
+	PolicyVersion         int    `json:"policy_version"`
 }
 
 type MemoryReference struct {
-	ID       string `json:"id"`
-	Owner    string `json:"owner"`
-	Category string `json:"category"`
-	Scope    string `json:"scope"`
-	Source   string `json:"source_id"`
-	Status   string `json:"status"`
-	Revision int64  `json:"revision"`
-	Updated  int64  `json:"updated_at"`
-	Slot     string `json:"slot,omitempty"`
-	Expires  int64  `json:"expires_at,omitempty"`
+	ID                 string `json:"id"`
+	Owner              string `json:"owner"`
+	Category           string `json:"category"`
+	Scope              string `json:"scope"`
+	Source             string `json:"source_id"`
+	Status             string `json:"status"`
+	Revision           int64  `json:"revision"`
+	Updated            int64  `json:"updated_at"`
+	Slot               string `json:"slot,omitempty"`
+	Expires            int64  `json:"expires_at,omitempty"`
+	LifecycleState     string `json:"lifecycle_state,omitempty"`
+	ValidAt            int64  `json:"valid_at,omitempty"`
+	InvalidAt          int64  `json:"invalid_at,omitempty"`
+	SupersededBy       string `json:"superseded_by,omitempty"`
+	StaleReason        string `json:"stale_reason,omitempty"`
+	LastRecalledAt     int64  `json:"last_recalled_at,omitempty"`
+	RecallCount        int64  `json:"recall_count,omitempty"`
+	ConsolidationRunID string `json:"consolidation_run_id,omitempty"`
 }
 
 type MemoryOperation struct {
@@ -112,12 +122,19 @@ CREATE INDEX IF NOT EXISTS deermate_memory_source_budget ON deermate_memory_sour
 
 type memoryReader interface{ QueryRow(string, ...any) *sql.Row }
 
+func validConsolidationSchedule(v string) bool {
+	return v == "off" || v == "daily" || v == "weekly"
+}
+
 func readProfile(q memoryReader, owner string) (PersonalProfile, error) {
-	p := PersonalProfile{Owner: owner, Timezone: "UTC"}
-	err := q.QueryRow(`SELECT display_name,timezone,memory_enabled,auto_capture_enabled,proactive_enabled,revision,policy_revision,deletion_revision,policy_origin,policy_version
-FROM deermate_personal_profiles WHERE owner=?`, owner).Scan(&p.DisplayName, &p.Timezone, &p.MemoryEnabled, &p.AutoCaptureEnabled, &p.ProactiveEnabled, &p.Revision, &p.PolicyRevision, &p.DeletionRevision, &p.PolicyOrigin, &p.PolicyVersion)
+	p := PersonalProfile{Owner: owner, Timezone: "UTC", EpisodeRecallEnabled: true, ConsolidationSchedule: "off"}
+	err := q.QueryRow(`SELECT display_name,timezone,memory_enabled,auto_capture_enabled,proactive_enabled,episode_recall_enabled,consolidation_schedule,revision,policy_revision,deletion_revision,policy_origin,policy_version
+FROM deermate_personal_profiles WHERE owner=?`, owner).Scan(&p.DisplayName, &p.Timezone, &p.MemoryEnabled, &p.AutoCaptureEnabled, &p.ProactiveEnabled, &p.EpisodeRecallEnabled, &p.ConsolidationSchedule, &p.Revision, &p.PolicyRevision, &p.DeletionRevision, &p.PolicyOrigin, &p.PolicyVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
+	}
+	if !validConsolidationSchedule(p.ConsolidationSchedule) {
+		p.ConsolidationSchedule = "off"
 	}
 	return p, err
 }
@@ -151,6 +168,12 @@ func (s *Store) UpdatePersonalProfile(ctx context.Context, p PersonalProfile, ex
 	if _, err := time.LoadLocation(p.Timezone); err != nil {
 		return p, ErrCredentials
 	}
+	if p.ConsolidationSchedule == "" {
+		p.ConsolidationSchedule = "off"
+	}
+	if !validConsolidationSchedule(p.ConsolidationSchedule) {
+		return p, ErrCredentials
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return p, err
@@ -172,11 +195,11 @@ func (s *Store) UpdatePersonalProfile(ctx context.Context, p PersonalProfile, ex
 	if p.PolicyOrigin == "" {
 		p.PolicyOrigin, p.PolicyVersion = current.PolicyOrigin, current.PolicyVersion
 	}
-	policyChanged := current.MemoryEnabled != p.MemoryEnabled || current.AutoCaptureEnabled != p.AutoCaptureEnabled || current.ProactiveEnabled != p.ProactiveEnabled || current.PolicyOrigin != p.PolicyOrigin || current.PolicyVersion != p.PolicyVersion
+	policyChanged := current.MemoryEnabled != p.MemoryEnabled || current.AutoCaptureEnabled != p.AutoCaptureEnabled || current.ProactiveEnabled != p.ProactiveEnabled || current.EpisodeRecallEnabled != p.EpisodeRecallEnabled || current.ConsolidationSchedule != p.ConsolidationSchedule || current.PolicyOrigin != p.PolicyOrigin || current.PolicyVersion != p.PolicyVersion
 	if policyChanged {
 		p.PolicyRevision++
 	}
-	_, err = tx.Exec(`UPDATE deermate_personal_profiles SET display_name=?,timezone=?,memory_enabled=?,auto_capture_enabled=?,proactive_enabled=?,revision=?,policy_revision=?,policy_origin=?,policy_version=? WHERE owner=?`, strings.TrimSpace(p.DisplayName), p.Timezone, p.MemoryEnabled, p.AutoCaptureEnabled, p.ProactiveEnabled, p.Revision, p.PolicyRevision, p.PolicyOrigin, p.PolicyVersion, p.Owner)
+	_, err = tx.Exec(`UPDATE deermate_personal_profiles SET display_name=?,timezone=?,memory_enabled=?,auto_capture_enabled=?,proactive_enabled=?,episode_recall_enabled=?,consolidation_schedule=?,revision=?,policy_revision=?,policy_origin=?,policy_version=? WHERE owner=?`, strings.TrimSpace(p.DisplayName), p.Timezone, p.MemoryEnabled, p.AutoCaptureEnabled, p.ProactiveEnabled, p.EpisodeRecallEnabled, p.ConsolidationSchedule, p.Revision, p.PolicyRevision, p.PolicyOrigin, p.PolicyVersion, p.Owner)
 	if err != nil {
 		return p, err
 	}
@@ -189,6 +212,9 @@ func (s *Store) UpdatePersonalProfile(ctx context.Context, p PersonalProfile, ex
 		if err == nil {
 			_, err = tx.Exec(`UPDATE deermate_memory_jobs SET status='invalidated',result='' WHERE owner=? AND status NOT IN ('completed','invalidated','failed')`, p.Owner)
 		}
+		if err == nil {
+			_, err = tx.Exec(`UPDATE deermate_memory_consolidations SET status='cancelled',raw_result='' WHERE owner=? AND status IN ('queued','running','uncertain')`, p.Owner)
+		}
 		if err != nil {
 			return p, err
 		}
@@ -198,14 +224,14 @@ func (s *Store) UpdatePersonalProfile(ctx context.Context, p PersonalProfile, ex
 
 func scanMemoryRef(row scanner) (MemoryReference, error) {
 	var m MemoryReference
-	err := row.Scan(&m.ID, &m.Owner, &m.Category, &m.Scope, &m.Source, &m.Status, &m.Revision, &m.Updated, &m.Slot, &m.Expires)
+	err := row.Scan(&m.ID, &m.Owner, &m.Category, &m.Scope, &m.Source, &m.Status, &m.Revision, &m.Updated, &m.Slot, &m.Expires, &m.LifecycleState, &m.ValidAt, &m.InvalidAt, &m.SupersededBy, &m.StaleReason, &m.LastRecalledAt, &m.RecallCount, &m.ConsolidationRunID)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return m, err
 }
 
-const memoryRefColumns = "id,owner,category,scope,source_id,status,revision,updated_at,slot,expires_at"
+const memoryRefColumns = "id,owner,category,scope,source_id,status,revision,updated_at,slot,expires_at,lifecycle_state,valid_at,invalid_at,superseded_by,stale_reason,last_recalled_at,recall_count,consolidation_run_id"
 
 func (s *Store) MemoryReferences(owner string) ([]MemoryReference, error) {
 	rows, err := s.DB.Query("SELECT "+memoryRefColumns+" FROM deermate_memory_refs WHERE owner=? AND status!='deleted' ORDER BY updated_at DESC,id LIMIT 2000", owner)
@@ -277,7 +303,7 @@ func (s *Store) admitMemory(ctx context.Context, owner, kind, id string, body me
 	if !resourceID.MatchString(body.OperationID) {
 		return empty, ErrCredentials
 	}
-	validCategory := body.Category == "preference" || body.Category == "goal" || body.Category == "context"
+	validCategory := body.Category == "preference" || body.Category == "goal" || body.Category == "context" || body.Category == "lesson"
 	if kind != "delete" && (!validMemoryText(body.Content) || !validCategory) {
 		return empty, ErrCredentials
 	}
@@ -341,6 +367,7 @@ func (s *Store) admitMemory(ctx context.Context, owner, kind, id string, body me
 			return empty, ErrConflict
 		}
 	}
+	now := time.Now().Unix()
 	if kind == "create" {
 		if !p.MemoryEnabled && source == nil {
 			return empty, ErrDisabled
@@ -371,7 +398,7 @@ func (s *Store) admitMemory(ctx context.Context, owner, kind, id string, body me
 			return empty, ErrConflict
 		}
 		id = "mem_" + key[:32]
-		_, err = tx.Exec(`INSERT INTO deermate_memory_refs(id,owner,category,scope,slot,expires_at,source_id,status,content_hash,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, owner, body.Category, scope, body.Slot, expires, key, "pending", digest(strings.TrimSpace(body.Content)), time.Now().Unix())
+		_, err = tx.Exec(`INSERT INTO deermate_memory_refs(id,owner,category,scope,slot,expires_at,source_id,status,content_hash,updated_at,lifecycle_state,valid_at) VALUES(?,?,?,?,?,?,?,?,?,?,'active',?)`, id, owner, body.Category, scope, body.Slot, expires, key, "pending", digest(strings.TrimSpace(body.Content)), now, now)
 	} else {
 		ref, e := scanMemoryRef(tx.QueryRow("SELECT "+memoryRefColumns+" FROM deermate_memory_refs WHERE id=? AND owner=?", id, owner))
 		if e != nil {
@@ -398,10 +425,10 @@ func (s *Store) admitMemory(ctx context.Context, owner, kind, id string, body me
 			p.DeletionRevision++
 			_, err = tx.Exec("UPDATE deermate_personal_profiles SET deletion_revision=? WHERE owner=?", p.DeletionRevision, owner)
 			if err == nil {
-				_, err = tx.Exec("INSERT OR REPLACE INTO deermate_memory_barriers VALUES(?,?,?,?)", owner, id, p.DeletionRevision, time.Now().Unix())
+				_, err = tx.Exec("INSERT OR REPLACE INTO deermate_memory_barriers VALUES(?,?,?,?)", owner, id, p.DeletionRevision, now)
 			}
 			if err == nil {
-				_, err = tx.Exec("UPDATE deermate_memory_refs SET status='suppressed',updated_at=? WHERE id=?", time.Now().Unix(), id)
+				_, err = tx.Exec("UPDATE deermate_memory_refs SET status='suppressed',lifecycle_state='forgotten',invalid_at=CASE WHEN invalid_at=0 THEN ? ELSE invalid_at END,updated_at=? WHERE id=?", now, now, id)
 			}
 			if err == nil {
 				_, err = tx.Exec("UPDATE deermate_memory_operations SET status='invalidated',payload='' WHERE owner=? AND fact_id=? AND status IN ('pending','processing','uncertain')", owner, id)
@@ -412,7 +439,7 @@ func (s *Store) admitMemory(ctx context.Context, owner, kind, id string, body me
 				return empty, err
 			}
 			// Stop using an old fact immediately while its correction is delivered.
-			_, err = tx.Exec("UPDATE deermate_memory_refs SET status='updating',updated_at=? WHERE id=?", time.Now().Unix(), id)
+			_, err = tx.Exec("UPDATE deermate_memory_refs SET status='updating',updated_at=? WHERE id=?", now, id)
 		}
 	}
 	if err != nil {
@@ -526,12 +553,28 @@ func (s *Store) finishMemory(ctx context.Context, op MemoryOperation, revision i
 			_, err = tx.Exec("UPDATE deermate_memory_operations SET status='invalidated',payload='' WHERE id=?", op.ID)
 		} else {
 			state := "active"
+			lifecycle := "active"
 			if op.Kind == "delete" {
 				state = "deleted"
+				lifecycle = "forgotten"
 			}
+			now := time.Now().Unix()
 			var payload memoryMutation
 			_ = json.Unmarshal([]byte(op.Payload), &payload)
-			_, err = tx.Exec("UPDATE deermate_memory_refs SET status=?,revision=?,category=?,source_id=?,content_hash=?,updated_at=?,expires_at=CASE WHEN scope LIKE 'topic:%' AND ?!='delete' THEN ? ELSE expires_at END WHERE owner=? AND id=?", state, revision, category, op.ID, digest(strings.TrimSpace(payload.Content)), time.Now().Unix(), op.Kind, time.Now().Add(30*24*time.Hour).Unix(), op.Owner, op.FactID)
+			_, err = tx.Exec(`UPDATE deermate_memory_refs SET status=?,revision=?,category=?,source_id=?,content_hash=?,updated_at=?,
+lifecycle_state=?,
+valid_at=CASE WHEN ?='active' AND valid_at=0 THEN ? ELSE valid_at END,
+invalid_at=CASE WHEN ?='active' THEN 0 ELSE CASE WHEN invalid_at=0 THEN ? ELSE invalid_at END END,
+superseded_by=CASE WHEN ?='active' THEN '' ELSE superseded_by END,
+stale_reason=CASE WHEN ?='active' THEN '' ELSE stale_reason END,
+expires_at=CASE WHEN scope LIKE 'topic:%' AND ?!='delete' THEN ? ELSE expires_at END WHERE owner=? AND id=?`,
+				state, revision, category, op.ID, digest(strings.TrimSpace(payload.Content)), now,
+				lifecycle,
+				state, now,
+				state, now,
+				state,
+				state,
+				op.Kind, now+30*86400, op.Owner, op.FactID)
 			if err == nil {
 				_, err = tx.Exec("UPDATE deermate_memory_operations SET status='completed',payload='' WHERE id=?", op.ID)
 			}

@@ -46,13 +46,13 @@ export function MotionTabs({
   }, [value]);
   return (
     <div
-      className="t-tabs relative inline-flex items-center gap-1 rounded-ds-md bg-canvas-soft-2 p-1"
+      className="t-tabs relative inline-flex max-w-full items-center gap-1 rounded-ds-lg border border-hairline bg-canvas-soft-2 p-1"
       role="tablist"
       aria-label={label}
       ref={bar}
     >
       <span
-        className="t-tabs-pill pointer-events-none absolute left-0 top-1 z-0 h-ds-control-sm rounded-ds-md bg-canvas"
+        className="t-tabs-pill pointer-events-none absolute left-0 top-1 bottom-1 z-0 rounded-ds-md bg-canvas shadow-ds-level-2"
         aria-hidden="true"
         ref={pill}
       />

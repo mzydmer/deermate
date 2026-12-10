@@ -57,7 +57,7 @@ export function SegmentedControl({
     >
       <TabsPrimitive.List
         aria-label={label}
-        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-ds-md border border-hairline bg-canvas p-1"
+        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-ds-lg border border-hairline bg-canvas-soft-2 p-1"
       >
         {items.map((item) => (
           <TabsPrimitive.Trigger

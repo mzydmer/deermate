@@ -41,10 +41,11 @@ type Server struct {
 	mux             *http.ServeMux
 	engine          *runtimeAdapter
 	dummy           string
-	hashing         chan struct{}
-	memoryDelivery  chan struct{}
-	githubTransport http.RoundTripper
-	continuousLanes map[string]chan struct{}
+	hashing               chan struct{}
+	memoryDelivery        chan struct{}
+	consolidationDelivery chan struct{}
+	githubTransport       http.RoundTripper
+	continuousLanes       map[string]chan struct{}
 }
 type sessionKey struct{}
 
@@ -74,7 +75,7 @@ func NewServer(store *Store, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Store: store, cfg: cfg, mux: http.NewServeMux(), engine: engine, dummy: dummy, hashing: make(chan struct{}, 4), memoryDelivery: make(chan struct{}, 1)}
+	s := &Server{Store: store, cfg: cfg, mux: http.NewServeMux(), engine: engine, dummy: dummy, hashing: make(chan struct{}, 4), memoryDelivery: make(chan struct{}, 1), consolidationDelivery: make(chan struct{}, 1)}
 	if err := s.initAuthorizations(); err != nil {
 		return nil, err
 	}
