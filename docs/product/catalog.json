@@ -4,7 +4,7 @@
     "group": "guide",
     "title": "认识 DeerMate",
     "description": "了解工作台、秘书与执行 Agent 的分工，选择你的第一条使用路径。",
-    "updated": "2026-12-08",
+    "updated": "2026-12-10",
     "status": "Alpha",
     "sources": [
       "docs/STATUS.md",
@@ -25,7 +25,13 @@
       "releases/alpha-notes.md",
       "docs/verification/public-alpha-release-2026-11-17.json",
       "frontend/overlay/src/app/page.tsx",
+      "frontend/overlay/src/proxy.ts",
+      "frontend/overlay/src/core/auth/workspace-request-path.ts",
+      "frontend/overlay/src/components/deermate/patterns/landing-canvas.tsx",
       "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
+      "frontend/overlay/src/components/deermate/patterns/assistant-home-surfaces.tsx",
+      "frontend/overlay/src/components/deermate/patterns/assistant-recommendations.ts",
+      "frontend/overlay/src/components/deermate/workspace-assistant.tsx",
       "frontend/overlay/src/components/deermate/i18n/copy.ts"
     ]
   },
@@ -34,7 +40,7 @@
     "group": "guide",
     "title": "开始第一项工作",
     "description": "从交代目标，到检查结果与继续追问。",
-    "updated": "2026-12-08",
+    "updated": "2026-12-09",
     "status": "使用指南",
     "sources": [
       "docs/chat-sessions.md",
@@ -56,6 +62,9 @@
       "frontend/overlay/src/components/deermate/auth-frame.tsx",
       "frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx",
       "frontend/overlay/src/components/deermate/patterns/onboarding-surfaces.tsx",
+      "frontend/overlay/src/components/deermate/patterns/assistant-home-surfaces.tsx",
+      "frontend/overlay/src/components/deermate/patterns/assistant-recommendations.ts",
+      "frontend/overlay/src/components/deermate/workspace-assistant.tsx",
       "frontend/overlay/src/components/deermate/patterns/shell.tsx"
     ]
   },
@@ -360,7 +369,7 @@
     "group": "changelog",
     "title": "变更日志",
     "description": "查看产品变化、启用条件和交付范围。",
-    "updated": "2026-12-08",
+    "updated": "2026-12-10",
     "status": "持续更新",
     "sources": [
       "docs/EVOLUTION.md",
@@ -454,6 +463,10 @@
       "docs/change-notes/memory-write-confirmation-2026-11-17.md",
       "docs/change-notes/frontend-security-2026-11-17.md",
       "frontend/overlay/src/app/page.tsx",
+      "frontend/overlay/src/proxy.ts",
+      "frontend/overlay/src/core/auth/workspace-request-path.ts",
+      "frontend/overlay/src/app/(auth)/login/page.tsx",
+      "frontend/overlay/src/components/deermate/patterns/landing-canvas.tsx",
       "frontend/overlay/src/components/deermate/patterns/landing-page.tsx",
       "frontend/overlay/src/components/deermate/auth-frame.tsx",
       "frontend/overlay/src/components/deermate/patterns/auth-showcase.tsx",

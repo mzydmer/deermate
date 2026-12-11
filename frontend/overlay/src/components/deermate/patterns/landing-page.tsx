@@ -68,7 +68,6 @@ export function LandingPage({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [ctaFocusSide, setCtaFocusSide] = useState<"left" | "right">("left");
 
-  const stageVideoRef = useRef<HTMLVideoElement>(null);
   const modalVideoRef = useRef<HTMLVideoElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
 
@@ -93,30 +92,12 @@ export function LandingPage({
   }, [initialLocale]);
 
   useEffect(() => {
-    const vid = stageVideoRef.current;
-    if (!vid) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncPlayback = () => {
-      if (motion.matches || videoModalOpen) {
-        vid.pause();
-      } else {
-        void vid.play().catch(() => {
-          /* Poster remains visible when autoplay is deferred. */
-        });
-      }
-    };
-    syncPlayback();
-    motion.addEventListener("change", syncPlayback);
-    return () => motion.removeEventListener("change", syncPlayback);
-  }, [videoModalOpen]);
-
-  useEffect(() => {
-    const vid = modalVideoRef.current;
-    if (!vid) return;
     if (!videoModalOpen) {
-      vid.pause();
+      setActiveChapter(0);
       return;
     }
+    const vid = modalVideoRef.current;
+    if (!vid) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!motion.matches) {
       void vid.play().catch(() => {
@@ -384,15 +365,12 @@ export function LandingPage({
 
           <Dialog open={videoModalOpen} onOpenChange={setVideoModalOpen}>
             <div className="dm-landing-stage">
-              <video
-                ref={stageVideoRef}
+              <img
                 className="dm-landing-video"
-                src="/deermate/media/deermate-showcase.mp4"
-                poster="/deermate/media/deermate-showcase-poster.webp"
-                muted
-                loop
-                playsInline
-                preload="metadata"
+                src="/deermate/media/deermate-showcase-poster.webp"
+                alt={dmCopy(zh, "landing.video.title")}
+                decoding="async"
+                data-testid="showcase-poster"
               />
               <div className="dm-landing-play-overlay">
                 <DialogTrigger asChild>
@@ -420,16 +398,18 @@ export function LandingPage({
                   {dmCopy(zh, "landing.video.note")} · {dmCopy(zh, "landing.video.meta")}
                 </DialogDescription>
               </DialogHeader>
-              <video
-                ref={modalVideoRef}
-                className="dm-landing-modal-video"
-                src="/deermate/media/deermate-showcase.mp4"
-                poster="/deermate/media/deermate-showcase-poster.webp"
-                controls
-                playsInline
-                preload="metadata"
-                onTimeUpdate={handleModalTimeUpdate}
-              />
+              {videoModalOpen && (
+                <video
+                  ref={modalVideoRef}
+                  className="dm-landing-modal-video"
+                  src="/deermate/media/deermate-showcase.mp4"
+                  poster="/deermate/media/deermate-showcase-poster.webp"
+                  controls
+                  playsInline
+                  preload="auto"
+                  onTimeUpdate={handleModalTimeUpdate}
+                />
+              )}
               <div className="flex flex-wrap gap-2">
                 {VIDEO_CHAPTERS.map((chapter, idx) => (
                   <Button

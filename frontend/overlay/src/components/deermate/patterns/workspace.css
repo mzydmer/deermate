@@ -47,10 +47,10 @@
 [data-collapsible="icon"] .dm-sidebar-more { display: none; }
 .dm-assistant-grid {
   max-width: 1180px; margin-inline: auto;
-  display: grid; grid-template-columns: minmax(0, 1fr) 316px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 336px;
   gap: var(--ds-spacing-xl); padding: var(--ds-spacing-xl); align-items: start;
 }
-.dm-assistant-main,
+.dm-assistant-main { display: grid; min-width: 0; gap: var(--ds-spacing-lg); }
 .dm-assistant-aside,
 .dm-assistant-conversation,
 .dm-assistant-greeting,

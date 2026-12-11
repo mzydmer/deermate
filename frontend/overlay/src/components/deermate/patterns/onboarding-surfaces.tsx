@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Compass,
   FilterX,
+  History,
   MessageSquarePlus,
   MessagesSquare,
   ShieldCheck,
@@ -45,7 +46,6 @@ export function WorkspaceOnboardingCard({
   onOpenModels: () => void;
 }) {
   const hasModels = modelsCount > 0;
-  // Step 1: models ready; Step 2: memory seeded; Step 3: optional on-demand (counts once step 1 & 2 ready or base 0..2)
   const readyCount = (hasModels ? 1 : 0) + (hasMemories ? 1 : 0);
 
   if (collapsed) {
@@ -80,11 +80,12 @@ export function WorkspaceOnboardingCard({
   return (
     <Card
       as="section"
+      variant="compact"
       data-testid="assistant-onboarding"
       aria-labelledby="dm-onboarding-heading"
-      className="grid gap-4"
+      className="grid gap-3 shadow-ds-level-1"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionHeader
           icon={Compass}
           title={
@@ -113,11 +114,10 @@ export function WorkspaceOnboardingCard({
         </div>
       </div>
 
-      <div className="grid gap-3 min-[900px]:grid-cols-3">
-        {/* Step 01: Connect Chat Model */}
+      <div className="grid gap-2.5 min-[900px]:grid-cols-3">
         <div
           className={cn(
-            "flex flex-col justify-between gap-3 rounded-ds-lg border p-4",
+            "flex flex-col justify-between gap-2.5 rounded-ds-lg border p-3",
             hasModels
               ? "border-hairline bg-canvas-soft"
               : "border-hairline-strong bg-canvas-soft",
@@ -125,19 +125,9 @@ export function WorkspaceOnboardingCard({
         >
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Text size="caption" mono tone="muted">
-                {dmCopy(zh, "onboarding.step1.code")}
-              </Text>
-              <Badge variant={hasModels ? "success" : "warning"}>
-                {hasModels
-                  ? `${dmCopy(zh, "onboarding.step1.ready")} · ${modelsCount}`
-                  : dmCopy(zh, "onboarding.step1.pending")}
-              </Badge>
-            </div>
-            <div className="flex items-center gap-1.5">
               {hasModels ? (
                 <CheckCircle2
-                  className="size-4 shrink-0 text-success-deep"
+                  className="size-4 shrink-0 text-link-deep"
                   aria-hidden="true"
                 />
               ) : (
@@ -146,11 +136,18 @@ export function WorkspaceOnboardingCard({
                   aria-hidden="true"
                 />
               )}
-              <Heading level={3}>
-                {dmCopy(zh, "onboarding.step1.title")}
-              </Heading>
+              <span className="shrink-0 whitespace-nowrap">
+                <Badge variant={hasModels ? "success" : "warning"}>
+                  {hasModels
+                    ? `${dmCopy(zh, "onboarding.step1.ready")} · ${modelsCount}`
+                    : dmCopy(zh, "onboarding.step1.pending")}
+                </Badge>
+              </span>
             </div>
-            <Text as="p" size="caption" tone="body">
+            <Heading level={3} className="m-0">
+              {dmCopy(zh, "onboarding.step1.title")}
+            </Heading>
+            <Text as="p" size="caption" tone="body" className="m-0">
               {dmCopy(zh, "onboarding.step1.desc")}
             </Text>
           </div>
@@ -168,26 +165,22 @@ export function WorkspaceOnboardingCard({
           </div>
         </div>
 
-        {/* Step 02: Seed Personal Memory */}
-        <div className="flex flex-col justify-between gap-3 rounded-ds-lg border border-hairline bg-canvas-soft p-4">
+        <div className="flex flex-col justify-between gap-2.5 rounded-ds-lg border border-hairline bg-canvas-soft p-3">
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Text size="caption" mono tone="muted">
-                {dmCopy(zh, "onboarding.step2.code")}
-              </Text>
-              <Badge variant={hasMemories ? "success" : "default"}>
-                {hasMemories
-                  ? dmCopy(zh, "onboarding.step2.ready")
-                  : dmCopy(zh, "onboarding.step2.optional")}
-              </Badge>
-            </div>
-            <div className="flex items-center gap-1.5">
               <Brain className="size-4 shrink-0 text-ink" aria-hidden="true" />
-              <Heading level={3}>
-                {dmCopy(zh, "onboarding.step2.title")}
-              </Heading>
+              <span className="shrink-0 whitespace-nowrap">
+                <Badge variant={hasMemories ? "success" : "default"}>
+                  {hasMemories
+                    ? dmCopy(zh, "onboarding.step2.ready")
+                    : dmCopy(zh, "onboarding.step2.optional")}
+                </Badge>
+              </span>
             </div>
-            <Text as="p" size="caption" tone="body">
+            <Heading level={3} className="m-0">
+              {dmCopy(zh, "onboarding.step2.title")}
+            </Heading>
+            <Text as="p" size="caption" tone="body" className="m-0">
               {dmCopy(zh, "onboarding.step2.desc")}
             </Text>
           </div>
@@ -201,25 +194,21 @@ export function WorkspaceOnboardingCard({
           </div>
         </div>
 
-        {/* Step 03: Optional Machine / Worker Grants */}
-        <div className="flex flex-col justify-between gap-3 rounded-ds-lg border border-hairline bg-canvas-soft p-4">
+        <div className="flex flex-col justify-between gap-2.5 rounded-ds-lg border border-hairline bg-canvas-soft p-3">
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Text size="caption" mono tone="muted">
-                {dmCopy(zh, "onboarding.step3.code")}
-              </Text>
-              <Badge>{dmCopy(zh, "onboarding.step3.optional")}</Badge>
-            </div>
-            <div className="flex items-center gap-1.5">
               <ShieldCheck
                 className="size-4 shrink-0 text-ink"
                 aria-hidden="true"
               />
-              <Heading level={3}>
-                {dmCopy(zh, "onboarding.step3.title")}
-              </Heading>
+              <span className="shrink-0 whitespace-nowrap">
+                <Badge>{dmCopy(zh, "onboarding.step3.optional")}</Badge>
+              </span>
             </div>
-            <Text as="p" size="caption" tone="body">
+            <Heading level={3} className="m-0">
+              {dmCopy(zh, "onboarding.step3.title")}
+            </Heading>
+            <Text as="p" size="caption" tone="body" className="m-0">
               {dmCopy(zh, "onboarding.step3.desc")}
             </Text>
           </div>
@@ -303,6 +292,14 @@ export function AssistantStarterPromptsCard({
       desc: dmCopy(zh, "starter.card3.desc"),
       prompt: dmCopy(zh, "starter.card3.prompt"),
     },
+    {
+      id: "continuity",
+      icon: History,
+      tag: dmCopy(zh, "starter.card4.tag"),
+      title: dmCopy(zh, "starter.card4.title"),
+      desc: dmCopy(zh, "starter.card4.desc"),
+      prompt: dmCopy(zh, "starter.card4.prompt"),
+    },
   ];
 
   return (
@@ -310,7 +307,7 @@ export function AssistantStarterPromptsCard({
       as="section"
       data-testid="assistant-empty-starters"
       aria-labelledby="dm-starter-heading"
-      className="grid gap-4"
+      className="grid gap-4 shadow-ds-level-1"
     >
       <SectionHeader
         icon={Sparkles}
@@ -319,7 +316,7 @@ export function AssistantStarterPromptsCard({
         }
         description={dmCopy(zh, "starter.subtitle")}
       />
-      <div className="grid gap-2.5 min-[860px]:grid-cols-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {starters.map(({ id, icon: Icon, tag, title, desc, prompt }) => (
           <Button
             key={id}
@@ -327,7 +324,7 @@ export function AssistantStarterPromptsCard({
             variant="ghost"
             data-testid={`starter-card-${id}`}
             onClick={() => onSelectPrompt(prompt)}
-            className="h-auto w-full flex-col items-stretch justify-between gap-2.5 rounded-ds-lg border border-hairline bg-canvas-soft p-3.5 text-left whitespace-normal"
+            className="h-auto w-full flex-col items-stretch justify-between gap-2 rounded-ds-lg border border-hairline bg-canvas-soft p-3.5 text-left whitespace-normal hover:border-hairline-strong"
           >
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -345,7 +342,7 @@ export function AssistantStarterPromptsCard({
                   {title}
                 </Text>
               </div>
-              <Text as="p" size="caption" tone="body">
+              <Text as="p" size="caption" tone="body" className="m-0">
                 {desc}
               </Text>
             </div>

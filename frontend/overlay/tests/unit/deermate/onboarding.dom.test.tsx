@@ -98,6 +98,10 @@ test("AssistantStarterPromptsCard prefills composer via onSelectPrompt when clic
   fireEvent.click(screen.getByTestId("starter-card-daily"));
   expect(onSelectPrompt).toHaveBeenCalledTimes(1);
   expect(onSelectPrompt.mock.calls[0]?.[0]).toContain("三项工作重点");
+
+  fireEvent.click(screen.getByTestId("starter-card-continuity"));
+  expect(onSelectPrompt).toHaveBeenCalledTimes(2);
+  expect(onSelectPrompt.mock.calls[1]?.[0]).toContain("避坑教训");
 });
 
 test("MemoryEmptyOnboarding supports one-click template prefill and search reset", () => {

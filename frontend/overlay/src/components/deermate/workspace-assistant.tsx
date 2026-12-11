@@ -1,24 +1,20 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  ListChecks,
-  MessageSquarePlus,
-  Shield,
-  UserRound,
-} from "lucide-react";
+import { ArrowRight, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { dmCopy } from "@/components/deermate/i18n/copy";
-import { ErrorBanner, Skeleton } from "@/components/deermate/ui";
 import {
   Button,
   Card,
+  ErrorBanner,
   Heading,
   RelativeTime,
+  SectionHeader,
+  Skeleton,
   Text,
 } from "@/components/deermate/ui";
 import { useSettingsDialog } from "@/components/workspace/settings";
@@ -27,17 +23,24 @@ import { useI18n } from "@/core/i18n/hooks";
 import { useModels } from "@/core/models/hooks";
 
 import { GoalSuggestions } from "./goal-suggestions";
+import {
+  type StaleMemoryPage,
+  useProfile,
+  type WorkEpisodesPage,
+} from "./memory/model";
+import {
+  AssistantComposerToolbar,
+  AssistantContextCard,
+  AssistantQuickPromptsStrip,
+} from "./patterns/assistant-home-surfaces";
 import { FocusRow } from "./patterns/focus-row";
 import {
-  AssistantMemoryEmptySurface,
   AssistantStarterPromptsCard,
   WorkspaceOnboardingCard,
 } from "./patterns/onboarding-surfaces";
-import { AppShell } from "./patterns/shell";
-import { TopBar } from "./patterns/shell";
+import { AppShell, TopBar } from "./patterns/shell";
 import { PersonalGreeting, PersonalMemoryPanel } from "./personal-memory";
 import { SecretaryConversation } from "./secretary-conversation";
-import { SectionHeader } from "./ui";
 import { workspaceAPI } from "./workspace-api";
 import { HistoryProgress } from "./workspace-memory";
 
@@ -71,8 +74,15 @@ type Snapshot = {
   items: Focus[];
 };
 type MemorySummary = {
-  items: { id: string; content: string; scope: string; expires_at?: number }[];
+  items: {
+    id: string;
+    content: string;
+    scope: string;
+    category?: string;
+    expires_at?: number;
+  }[];
 };
+type FocusFilter = "all" | "reply" | "work";
 
 export function WorkspaceHeader({ title, zh }: { title: string; zh: boolean }) {
   return <TopBar title={title} zh={zh} />;
@@ -87,6 +97,7 @@ export function WorkspaceAssistant() {
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [focusOpen, setFocusOpen] = useState(true);
+  const [focusFilter, setFocusFilter] = useState<FocusFilter>("all");
   const [onboardingCollapsed, setOnboardingCollapsed] = useState(false);
   const [starterDraft, setStarterDraft] = useState<{
     text: string;
@@ -121,6 +132,24 @@ export function WorkspaceAssistant() {
     queryFn: () => workspaceAPI<MemorySummary>(owner, "memories"),
     enabled: !!owner,
     refetchInterval: 10000,
+    retry: 1,
+    gcTime: 0,
+  });
+  const profileQuery = useProfile(owner);
+  const staleQuery = useQuery({
+    queryKey: ["workspace-memory-stale", owner],
+    queryFn: () => workspaceAPI<StaleMemoryPage>(owner, "memory/stale"),
+    enabled: !!owner,
+    refetchInterval: 30000,
+    retry: 1,
+    gcTime: 0,
+  });
+  const episodesQuery = useQuery({
+    queryKey: ["workspace-memory-episodes", owner],
+    queryFn: () =>
+      workspaceAPI<WorkEpisodesPage>(owner, "memory/episodes?limit=3"),
+    enabled: !!owner,
+    refetchInterval: 30000,
     retry: 1,
     gcTime: 0,
   });
@@ -188,8 +217,34 @@ export function WorkspaceAssistant() {
     ? []
     : (memory.data?.items
         .filter((v) => !v.expires_at || v.expires_at > Date.now() / 1000)
-        .slice(0, 3) ?? []);
-  const hasFocus = Boolean(snapshot.data?.items.length);
+        .slice(0, 4) ?? []);
+  const staleCount = staleQuery.isError
+    ? 0
+    : (staleQuery.data?.stale_candidates.length ?? 0);
+  const episodes = episodesQuery.isError
+    ? []
+    : (episodesQuery.data?.items.slice(0, 3) ?? []);
+  const memoryEnabled =
+    profileQuery.data?.memory_enabled ??
+    snapshot.data?.profile.memory_enabled ??
+    true;
+  const autoCaptureEnabled =
+    profileQuery.data?.auto_capture_enabled ??
+    snapshot.data?.profile.auto_capture_enabled ??
+    true;
+  const focusItems = snapshot.data?.items ?? [];
+  const hasFocus = focusItems.length > 0;
+  const filteredFocusItems = focusItems.filter((item) => {
+    if (focusFilter === "reply") {
+      return item.evidence.status === "input_required";
+    }
+    if (focusFilter === "work") {
+      return (
+        item.kind === "work" || item.evidence.status !== "input_required"
+      );
+    }
+    return true;
+  });
   const modelsReady = !modelsQuery.isLoading && !modelsQuery.error;
   const modelsCount = modelsQuery.models.length;
   const showOnboarding =
@@ -224,18 +279,63 @@ export function WorkspaceAssistant() {
             <PersonalGreeting userId={owner} zh={zh} />
             <p>
               {hasFocus
-                ? dmCopy(
-                    zh,
-                    "workspace-assistant.here.is.where.we.left.off..4a808a",
-                  )
+                ? dmCopy(zh, "assistant.home.subtitleActive")
                 : isAdmin && modelsReady && modelsCount === 0
-                  ? dmCopy(zh, "onboarding.greeting.fresh")
+                  ? dmCopy(zh, "assistant.home.subtitleFresh")
                   : dmCopy(
                       zh,
                       "workspace-assistant.tell.me.what.is.on.your.mind..7bf0dd",
                     )}
             </p>
           </section>
+          {user.system_role === "admin" ? (
+            <SecretaryConversation
+              userId={owner}
+              zh={zh}
+              starterDraft={starterDraft}
+              hasFocusItems={hasFocus}
+            />
+          ) : (
+            <p>
+              {dmCopy(
+                zh,
+                "workspace-assistant.open.your.own.chats.execution.requires.administr.34f1d3",
+              )}
+            </p>
+          )}
+          <AssistantComposerToolbar
+            zh={zh}
+            creating={creating}
+            onTemporary={() => void temporary()}
+            memoryEnabled={memoryEnabled}
+            autoCaptureEnabled={autoCaptureEnabled}
+            staleCount={staleCount}
+          />
+          {error && <ErrorBanner role="alert">{error}</ErrorBanner>}
+          {isAdmin &&
+            !snapshot.isLoading &&
+            !snapshot.isError &&
+            (!hasFocus ? (
+              <AssistantStarterPromptsCard
+                zh={zh}
+                onSelectPrompt={(prompt) =>
+                  setStarterDraft((prev) => ({
+                    text: prompt,
+                    nonce: (prev?.nonce ?? 0) + 1,
+                  }))
+                }
+              />
+            ) : (
+              <AssistantQuickPromptsStrip
+                zh={zh}
+                onSelectPrompt={(prompt) =>
+                  setStarterDraft((prev) => ({
+                    text: prompt,
+                    nonce: (prev?.nonce ?? 0) + 1,
+                  }))
+                }
+              />
+            ))}
           {showOnboarding && (
             <WorkspaceOnboardingCard
               zh={zh}
@@ -265,7 +365,7 @@ export function WorkspaceAssistant() {
               )}
             </ErrorBanner>
           )}
-          {!!snapshot.data?.items.length && (
+          {hasFocus && (
             <Card
               as="section"
               data-testid="assistant-focus"
@@ -276,11 +376,7 @@ export function WorkspaceAssistant() {
                 icon={ListChecks}
                 title={
                   <span id="dm-focus-title">
-                    {dmCopy(
-                      zh,
-                      "workspace-assistant.a.few.things.to.pick.up.349e7b",
-                    )}{" "}
-                    · {snapshot.data.items.length}
+                    {dmCopy(zh, "assistant.focus.title")} · {focusItems.length}
                   </span>
                 }
                 trailing={
@@ -306,219 +402,159 @@ export function WorkspaceAssistant() {
                 }
               />
               {focusOpen && (
-                <ul data-testid="focus-items" id="dm-focus-items">
-                  {snapshot.data.items.slice(0, 3).map((item) => (
-                    <FocusRow
-                      key={item.id}
-                      title={
-                        item.title ||
-                        dmCopy(zh, "workspace-assistant.untitled.work.7bd514")
-                      }
-                      domain={
-                        item.evidence.stale || item.evidence.tracking_degraded
-                          ? "connection"
-                          : item.evidence.validation_failed ||
-                              item.evidence.verified
-                            ? "validation"
-                            : item.kind === "work"
-                              ? "continuous"
-                              : item.evidence.kind === "conversation"
-                                ? "conversation"
-                                : "execution"
-                      }
-                      status={
-                        item.evidence.stale || item.evidence.tracking_degraded
-                          ? "offline"
-                          : item.evidence.validation_failed
-                            ? "failed"
-                            : item.evidence.verified
-                              ? "passed"
-                              : item.evidence.kind === "conversation"
-                                ? "recorded"
-                                : item.evidence.status === "completed"
-                                  ? "completed_unverified"
-                                  : item.evidence.status
-                      }
-                      meta={
-                        <RelativeTime
-                          value={item.evidence.occurred_at}
-                          timezone={snapshot.data?.profile.timezone}
-                          locale={locale}
-                        />
-                      }
-                      action={
-                        <Button asChild variant="secondary" size="sm">
-                          <Link
-                            href={
-                              item.kind === "work"
-                                ? `/workspace/work#${item.work_id}`
-                                : `/workspace/chats/${item.thread_id}`
-                            }
-                            onClick={() => void feedback(item, "seen")}
-                          >
-                            {item.kind === "work"
-                              ? dmCopy(
-                                  zh,
-                                  "workspace-assistant.view.work.c69e77",
-                                )
-                              : dmCopy(
-                                  zh,
-                                  "workspace-assistant.continue.chat.635c96",
-                                )}
-                            <ArrowRight className="size-4" />
-                          </Link>
+                <>
+                  {focusItems.length > 1 && (
+                    <div
+                      data-testid="assistant-focus-filters"
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      {(
+                        [
+                          ["all", "assistant.focus.filterAll"],
+                          ["reply", "assistant.focus.filterReply"],
+                          ["work", "assistant.focus.filterWork"],
+                        ] as const
+                      ).map(([key, labelKey]) => (
+                        <Button
+                          key={key}
+                          type="button"
+                          size="sm"
+                          variant={
+                            focusFilter === key ? "primary" : "secondary"
+                          }
+                          aria-pressed={focusFilter === key}
+                          onClick={() => setFocusFilter(key)}
+                        >
+                          {dmCopy(zh, labelKey)}
                         </Button>
-                      }
-                      menuLabel={dmCopy(zh, "common.more")}
-                      menu={[
-                        {
-                          label: dmCopy(
-                            zh,
-                            "workspace-assistant.later.today.64be31",
-                          ),
-                          action: () => void feedback(item, "snooze_today"),
-                        },
-                        {
-                          label: dmCopy(
-                            zh,
-                            "workspace-assistant.stop.reminding.me.7e982e",
-                          ),
-                          action: () => void feedback(item, "dismiss"),
-                        },
-                      ]}
-                    />
-                  ))}
-                </ul>
+                      ))}
+                    </div>
+                  )}
+                  {filteredFocusItems.length > 0 ? (
+                    <ul data-testid="focus-items" id="dm-focus-items">
+                      {filteredFocusItems.slice(0, 5).map((item) => (
+                        <FocusRow
+                          key={item.id}
+                          title={
+                            item.title ||
+                            dmCopy(
+                              zh,
+                              "workspace-assistant.untitled.work.7bd514",
+                            )
+                          }
+                          domain={
+                            item.evidence.stale ||
+                            item.evidence.tracking_degraded
+                              ? "connection"
+                              : item.evidence.validation_failed ||
+                                  item.evidence.verified
+                                ? "validation"
+                                : item.kind === "work"
+                                  ? "continuous"
+                                  : item.evidence.kind === "conversation"
+                                    ? "conversation"
+                                    : "execution"
+                          }
+                          status={
+                            item.evidence.stale ||
+                            item.evidence.tracking_degraded
+                              ? "offline"
+                              : item.evidence.validation_failed
+                                ? "failed"
+                                : item.evidence.verified
+                                  ? "passed"
+                                  : item.evidence.kind === "conversation"
+                                    ? "recorded"
+                                    : item.evidence.status === "completed"
+                                      ? "completed_unverified"
+                                      : item.evidence.status
+                          }
+                          meta={
+                            <RelativeTime
+                              value={item.evidence.occurred_at}
+                              timezone={snapshot.data?.profile.timezone}
+                              locale={locale}
+                            />
+                          }
+                          action={
+                            <Button asChild variant="secondary" size="sm">
+                              <Link
+                                href={
+                                  item.kind === "work"
+                                    ? `/workspace/work#${item.work_id}`
+                                    : `/workspace/chats/${item.thread_id}`
+                                }
+                                onClick={() => void feedback(item, "seen")}
+                              >
+                                {item.kind === "work"
+                                  ? dmCopy(
+                                      zh,
+                                      "workspace-assistant.view.work.c69e77",
+                                    )
+                                  : dmCopy(
+                                      zh,
+                                      "workspace-assistant.continue.chat.635c96",
+                                    )}
+                                <ArrowRight className="size-4" />
+                              </Link>
+                            </Button>
+                          }
+                          menuLabel={dmCopy(zh, "common.more")}
+                          menu={[
+                            {
+                              label: dmCopy(
+                                zh,
+                                "workspace-assistant.later.today.64be31",
+                              ),
+                              action: () => void feedback(item, "snooze_today"),
+                            },
+                            {
+                              label: dmCopy(
+                                zh,
+                                "workspace-assistant.stop.reminding.me.7e982e",
+                              ),
+                              action: () => void feedback(item, "dismiss"),
+                            },
+                          ]}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <div data-testid="assistant-focus-empty">
+                      <Text as="p" size="sm" tone="muted" className="">
+                        {dmCopy(zh, "assistant.focus.emptyFilter")}
+                      </Text>
+                    </div>
+                  )}
+                </>
               )}
             </Card>
           )}
-          {isAdmin &&
-            !snapshot.isLoading &&
-            !snapshot.isError &&
-            !hasFocus && (
-              <AssistantStarterPromptsCard
-                zh={zh}
-                onSelectPrompt={(prompt) =>
-                  setStarterDraft((prev) => ({
-                    text: prompt,
-                    nonce: (prev?.nonce ?? 0) + 1,
-                  }))
-                }
-              />
-            )}
-          {user.system_role === "admin" ? (
-            <SecretaryConversation
-              userId={owner}
-              zh={zh}
-              starterDraft={starterDraft}
-              hasFocusItems={hasFocus}
-            />
-          ) : (
-            <p>
-              {dmCopy(
-                zh,
-                "workspace-assistant.open.your.own.chats.execution.requires.administr.34f1d3",
-              )}
-            </p>
-          )}
-          <div
-            data-testid="assistant-actions assistant-new"
-            className="dm-assistant-actions dm-assistant-new"
-          >
-            <Button variant="secondary" size="sm" asChild>
-              <Link href="/workspace/chats/new">
-                <MessageSquarePlus size={16} />
-                {dmCopy(zh, "workspace-assistant.start.a.new.topic.666fd8")}
-              </Link>
-            </Button>
-            <Button
-              loading={creating}
-              variant="secondary"
-              size="sm"
-              type="button"
-              onClick={() => void temporary()}
-              disabled={creating}
-            >
-              <Shield size={16} />
-              {creating
-                ? dmCopy(zh, "workspace-assistant.creating..978565")
-                : dmCopy(zh, "workspace-assistant.temporary.chat.777201")}
-            </Button>
-          </div>
-          {error && <ErrorBanner role="alert">{error}</ErrorBanner>}
         </div>
         <aside data-testid="assistant-aside" className="dm-assistant-aside">
-          <Card as="section">
-            <SectionHeader
-              icon={UserRound}
-              title={dmCopy(zh, "workspace-assistant.about.you.38ca3c")}
-              trailing={
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/workspace/memory">
-                    {dmCopy(zh, "workspace-assistant.view.all.51f8dc")}
-                  </Link>
-                </Button>
-              }
-            />
-            {snapshot.data && !snapshot.data.profile.auto_capture_enabled && (
-              <p role="status">
-                {dmCopy(
-                  zh,
-                  "workspace-assistant.automatic.capture.is.paused.saved.facts.remain.m.6239a0",
-                )}
-              </p>
-            )}
-            {snapshot.data && !snapshot.data.profile.memory_enabled && (
-              <p role="status">
-                {dmCopy(
-                  zh,
-                  "workspace-assistant.saved.memory.is.currently.excluded.from.answers..93728e",
-                )}
-              </p>
-            )}
-            {memory.isLoading && (
-              <Skeleton
-                label={dmCopy(zh, "workspace-assistant.loading.memory..0539a4")}
-              />
-            )}
-            {memory.isError ? (
-              <p>
-                {dmCopy(
-                  zh,
-                  "workspace-assistant.memory.is.temporarily.unavailable..1ecb30",
-                )}
-              </p>
-            ) : (
-              memories.length > 0 && (
-                <ul
-                  data-testid="assistant-memory-summary"
-                  className="dm-assistant-memory-summary"
-                >
-                  {memories.map((v) => (
-                    <li key={v.id}>{v.content}</li>
-                  ))}
-                </ul>
-              )
-            )}
-            {!memory.isLoading && !memory.isError && !memories.length ? (
-              <AssistantMemoryEmptySurface zh={zh} />
-            ) : (
-              <Link
-                href="/workspace/memory"
-                className="inline-flex items-center gap-1.5"
-              >
-                {dmCopy(
-                  zh,
-                  "workspace-assistant.correct.anything.i.get.wrong.7f98a3",
-                )}
-                <ArrowRight size={14} />
-              </Link>
-            )}
-          </Card>
+          <AssistantContextCard
+            zh={zh}
+            owner={owner}
+            timezone={profileQuery.data?.timezone ?? snapshot.data?.profile.timezone}
+            memories={memories}
+            memoriesLoading={memory.isLoading}
+            memoriesError={memory.isError}
+            staleCount={staleCount}
+            episodes={episodes}
+            episodesLoading={episodesQuery.isLoading}
+            memoryEnabled={memoryEnabled}
+            autoCaptureEnabled={autoCaptureEnabled}
+            historyBadge={<HistoryProgress userId={owner} zh={zh} compact />}
+            onSelectPrompt={(prompt) =>
+              setStarterDraft((prev) => ({
+                text: prompt,
+                nonce: (prev?.nonce ?? 0) + 1,
+              }))
+            }
+          />
           {user.system_role === "admin" && (
             <GoalSuggestions userId={owner} zh={zh} />
           )}
-          <HistoryProgress userId={owner} zh={zh} compact />
         </aside>
       </main>
     </AppShell>

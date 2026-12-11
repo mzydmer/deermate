@@ -75,19 +75,31 @@ test("workflow MotionTabs switches diagrams and architecture node updates spec",
   expect(screen.getByTestId("arch-node-tag").textContent).toBe("Worker & Adapters");
 });
 
-test("video modal opens on play trigger and restores focus on Escape", async () => {
+test("video modal loads showcase MP4 only on click and restores focus on Escape", async () => {
   render(<LandingPage initialLocale="zh-CN" />);
+
+  expect(document.querySelectorAll("video").length).toBe(0);
+  expect(screen.getByTestId("showcase-poster").getAttribute("src")).toBe(
+    "/deermate/media/deermate-showcase-poster.webp",
+  );
 
   const playTrigger = screen.getByTestId("showcase-play-btn");
   playTrigger.focus();
   fireEvent.click(playTrigger);
 
   await screen.findByRole("dialog");
-  expect(screen.getByTestId("video-modal")).toBeTruthy();
+  const modal = screen.getByTestId("video-modal");
+  expect(modal).toBeTruthy();
+  const modalVideo = modal.querySelector("video");
+  expect(modalVideo).toBeTruthy();
+  expect(modalVideo?.getAttribute("src")).toBe(
+    "/deermate/media/deermate-showcase.mp4",
+  );
 
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelectorAll("video").length).toBe(0);
     expect(document.activeElement).toBe(playTrigger);
   });
 });

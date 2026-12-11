@@ -269,9 +269,15 @@ assert(
                   0,
                   "quickstart command box must not appear on landing",
                 );
-                assert(
-                  (await page.locator("#showcase video").count()) === 1,
-                  "landing showcase video missing",
+                assert.equal(
+                  await page.locator("#showcase img.dm-landing-video").count(),
+                  1,
+                  "landing showcase poster missing",
+                );
+                assert.equal(
+                  await page.locator("#showcase video").count(),
+                  0,
+                  "landing showcase must not eagerly mount video before click",
                 );
               }
               if (name === "home")
@@ -613,6 +619,11 @@ assert(
             await playBtn.waitFor();
             await playBtn.click();
             await page.getByRole("dialog").waitFor();
+            assert.equal(
+              await page.locator('[data-testid="video-modal"] video').count(),
+              1,
+              "landing video modal must mount video on click",
+            );
             await page.keyboard.press("Escape");
             await page.getByRole("dialog").waitFor({ state: "hidden" });
             await waitForFocus(page, playBtn);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { RememberSessionOption } from "@/components/auth/remember-session-option";
 import { dmCopy } from "@/components/deermate/i18n/copy";
@@ -34,7 +34,8 @@ import { useI18n } from "@/core/i18n/hooks";
 export default function LoginPage() {
   const router = useRouter();
   const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const searchParams = useSearchParams();
   const { isAuthenticated } = useAuth();
   const { locale, t } = useI18n();
@@ -98,18 +99,28 @@ export default function LoginPage() {
   }, [isAuthenticated, redirectPath, router]);
 
   useEffect(() => {
+    const typedEmail = emailInputRef.current?.value ?? "";
+    const typedPassword = passwordInputRef.current?.value ?? "";
     const preference = loadRememberLoginPreference();
     setRememberMe(preference.rememberMe);
-    if (preference.email) {
+    if (typedEmail) {
+      setEmail(typedEmail);
+    } else if (preference.email) {
       setEmail(preference.email);
     }
+    if (typedPassword) {
+      setPassword(typedPassword);
+    }
+    setHydrated(true);
   }, []);
 
   // Fetch setup state independently so retrying a slow Gateway does not also
   // refetch unrelated auth-provider configuration.
   useEffect(() => {
     let cancelled = false;
-    setSetupStatusPhase("checking");
+    if (setupStatusAttempt > 0) {
+      setSetupStatusPhase("checking");
+    }
 
     void fetchSetupStatus()
       .then((data) => {
@@ -163,6 +174,10 @@ export default function LoginPage() {
     setShowSsoHint(false);
     setLoading(true);
 
+    const submittedEmail = email || (emailInputRef.current?.value ?? "");
+    const submittedPassword =
+      password || (passwordInputRef.current?.value ?? "");
+
     if (!isLogin && !regularSignupAllowed) {
       setError(dmCopy(zh, "auth.adminSetupRequired.desc"));
       setLoading(false);
@@ -175,11 +190,15 @@ export default function LoginPage() {
         : "/api/v1/auth/register";
       const body = isLogin
         ? new URLSearchParams({
-            password,
+            password: submittedPassword,
             remember_me: String(rememberMe),
-            username: email,
+            username: submittedEmail,
           })
-        : JSON.stringify({ email, password, remember_me: rememberMe });
+        : JSON.stringify({
+            email: submittedEmail,
+            password: submittedPassword,
+            remember_me: rememberMe,
+          });
 
       const headers: HeadersInit = isLogin
         ? { "Content-Type": "application/x-www-form-urlencoded" }
@@ -212,7 +231,7 @@ export default function LoginPage() {
         return;
       }
 
-      saveRememberLoginPreference({ email, rememberMe });
+      saveRememberLoginPreference({ email: submittedEmail, rememberMe });
 
       // Both login and register set a cookie — redirect to workspace
       router.push(redirectPath);
@@ -291,7 +310,7 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit} className="grid gap-4">
         <Field label={t.login.email} htmlFor="email">
           <Input
-            disabled={!hydrated}
+            ref={emailInputRef}
             id="email"
             type="email"
             value={email}
@@ -302,7 +321,7 @@ export default function LoginPage() {
         </Field>
         <Field label={t.login.password} htmlFor="password">
           <Input
-            disabled={!hydrated}
+            ref={passwordInputRef}
             id="password"
             type="password"
             value={password}
@@ -320,6 +339,8 @@ export default function LoginPage() {
 
         {error && <ErrorBanner>{error}</ErrorBanner>}
 
+        {/* Gate only form submission before hydration so an early click cannot
+            trigger a native GET /login reload, while fields remain immediately editable. */}
         <Button
           variant="primary"
           type="submit"
@@ -354,7 +375,7 @@ export default function LoginPage() {
               type="button"
               variant="secondary"
               className="w-full"
-              disabled={loading || !hydrated}
+              disabled={loading}
               onClick={() => {
                 window.location.href = `/api/v1/auth/oauth/${provider.id}?next=${encodeURIComponent(redirectPath)}&remember_me=${String(rememberMe)}`;
               }}
