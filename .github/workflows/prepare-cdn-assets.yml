@@ -1,0 +1,55 @@
+name: Prepare CDN static assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      publisher_run:
+        description: Successful main GHCR publisher run ID for the desired release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve the verified main release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHER: ${{ inputs.publisher_run }}
+        run: |
+          [[ "$PUBLISHER" =~ ^[1-9][0-9]*$ ]]
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLISHER" | jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.head_repository.full_name == $repo and .head_branch == "main"
+              and .path == ".github/workflows/ghcr-images.yml"
+              and (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success")
+            | .head_sha')
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          gh run download "$PUBLISHER" -R "$GITHUB_REPOSITORY" -n "ghcr-images-$revision" -D receipts
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Export files from the published digest
+        env:
+          REVISION: ${{ steps.release.outputs.revision }}
+          PUBLISHER: ${{ inputs.publisher_run }}
+        run: |
+          python scripts/prepare_cdn_assets.py --repository "$GITHUB_REPOSITORY" \
+            --receipts receipts/ghcr --revision "$REVISION" --run-id "$PUBLISHER" \
+            --output "cdn-assets-$REVISION.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdn-assets-${{ steps.release.outputs.revision }}
+          path: cdn-assets-${{ steps.release.outputs.revision }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
