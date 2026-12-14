@@ -17,6 +17,7 @@ if __package__:
     from .production_release import (
         SERVICES,
         TASK,
+        check_response,
         origin_host,
         probe,
         require,
@@ -27,6 +28,7 @@ else:
     from production_release import (
         SERVICES,
         TASK,
+        check_response,
         origin_host,
         probe,
         require,
@@ -154,14 +156,20 @@ def local_get(origin, port, path, *, through_edge):
             check=True,
             capture_output=True,
         ).stdout
-        require(result[-3:] == b"200", f"Unexpected response for {path}")
         headers = dict(
             (k.lower(), v.strip())
             for line in Path(headers_file.name).read_text().splitlines()
             if ":" in line
             for k, v in [line.split(":", 1)]
         )
-    return result[:-3], headers
+    return check_response(
+        origin,
+        path,
+        int(result[-3:]),
+        headers,
+        result[:-3],
+        lambda target: local_get(origin, port, target, through_edge=through_edge),
+    )
 
 
 def render_candidate(current, stage, payload, marker, next_home, next_cache):

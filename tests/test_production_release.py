@@ -1,6 +1,8 @@
 """Offline checks for the data and health gates used by the production workflow."""
 
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
@@ -102,6 +104,71 @@ def test_intermittent_health_restarts_consecutive_count(monkeypatch):
     monkeypatch.setattr(release, "probe", probe)
     release.wait_healthy(None, "expected", consecutive=3, interval=0)
     assert list(results) == []
+
+
+@pytest.mark.parametrize("local", [True, False])
+def test_workspace_probe_reads_real_login_page_and_does_not_follow_other_redirects(local):
+    seen = []
+    target = release.WORKSPACE_LOGIN
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path)
+            if self.path == "/workspace":
+                self.send_response(307)
+                self.send_header("Location", target)
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'<script src="/_next/static/login.js"></script>')
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+
+            def visit():
+                if local:
+                    return host.local_get(
+                        "https://example.com", server.server_port, "/workspace", through_edge=False
+                    )
+                return release.public_get(f"http://127.0.0.1:{server.server_port}", "/workspace")
+
+            assert b"login.js" in visit()[0]
+            assert seen == ["/workspace", release.WORKSPACE_LOGIN]
+            seen.clear()
+            target = "/setup"
+            with pytest.raises(ValueError, match="Unexpected workspace"):
+                visit()
+            assert seen == ["/workspace"]
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+@pytest.mark.parametrize(
+    "path, status, location",
+    [
+        ("/workspace", 302, release.WORKSPACE_LOGIN),
+        ("/workspace", 307, "https://other.example" + release.WORKSPACE_LOGIN),
+        ("/workspace", 307, "/login?next=%2Fadmin"),
+        ("/workspace", 307, "/login?next=%2Fworkspace&next=other"),
+        ("/workspace", 307, ""),
+        (release.WORKSPACE_LOGIN, 307, release.WORKSPACE_LOGIN),
+        ("/_next/static/app.js", 307, release.WORKSPACE_LOGIN),
+    ],
+)
+def test_probes_reject_unexpected_redirects(path, status, location):
+    with pytest.raises(ValueError):
+        release.check_response(
+            "https://example.com",
+            path,
+            status,
+            {"location": location},
+            b"",
+            lambda _: pytest.fail("Unsafe redirect followed"),
+        )
 
 
 def test_low_space_stops_before_pull_or_cutover(tmp_path, monkeypatch):

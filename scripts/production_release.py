@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 TASK = "deermate-single-host-v1"
 SERVICES = ("gateway", "control", "frontend", "nginx")
 SHA = re.compile(r"[0-9a-f]{40}")
+WORKSPACE_LOGIN = "/login?next=%2Fworkspace"
 
 
 def require(condition, message):
@@ -117,11 +118,41 @@ def wait_healthy(get, marker=None, *, consecutive=1, timeout=45, interval=3):
         time.sleep(interval)
 
 
+def check_response(origin, path, status, headers, body, get):
+    # Both the old (200) and new (307) entries must pass during the upgrade
+    # and any rollback. Never request an arbitrary server-provided URL.
+    if status == 307 and path == "/workspace":
+        require(
+            headers.get("location") in (WORKSPACE_LOGIN, origin + WORKSPACE_LOGIN),
+            "Unexpected workspace login redirect",
+        )
+        return get(WORKSPACE_LOGIN)
+    require(status == 200, f"Unexpected HTTP {status} for {path}")
+    return body, headers
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def public_get(origin, path):
     request = urllib.request.Request(origin + path, headers={"Cache-Control": "no-cache"})
-    with urllib.request.urlopen(request, timeout=10) as response:
-        require(response.status == 200 and response.url == origin + path, "Unexpected response")
-        return response.read(8 * 1024**2), {k.lower(): v for k, v in response.headers.items()}
+    try:
+        response = urllib.request.build_opener(NoRedirect).open(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        if error.code != 307:
+            raise
+        response = error
+    with response:
+        return check_response(
+            origin,
+            path,
+            response.status,
+            {k.lower(): v for k, v in response.headers.items()},
+            response.read(8 * 1024**2),
+            lambda target: public_get(origin, target),
+        )
 
 
 def gh(path, data=None):
