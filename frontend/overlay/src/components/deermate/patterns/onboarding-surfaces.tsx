@@ -103,7 +103,7 @@ export function WorkspaceOnboardingCard({
         />
         <div className="flex flex-wrap items-center gap-1.5">
           <Button variant="ghost" size="sm" asChild>
-            <Link href="/docs/guide/quickstart">
+            <Link prefetch={false} href="/docs/guide/quickstart">
               <BookOpen className="size-4" aria-hidden="true" />
               {dmCopy(zh, "onboarding.quickstart")}
             </Link>

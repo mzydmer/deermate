@@ -131,6 +131,7 @@ export type IconButtonProps = Omit<
   "children" | "aria-label" | "size" | "variant" | "asChild"
 > & {
   href?: string;
+  prefetch?: boolean;
   label: string;
   icon: React.ReactNode;
   size?: "sm" | "md";
@@ -139,6 +140,7 @@ export type IconButtonProps = Omit<
 export function IconButton({
   label,
   href,
+  prefetch,
   icon,
   size = "sm",
   variant = "ghost",
@@ -161,7 +163,7 @@ export function IconButton({
           className={cn("dm-ui-icon-button p-0", className)}
         >
           {href ? (
-            <Link href={href} aria-label={label}>
+            <Link href={href} prefetch={prefetch} aria-label={label}>
               {icon}
             </Link>
           ) : loading ? (

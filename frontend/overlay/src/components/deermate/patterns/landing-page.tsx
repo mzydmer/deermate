@@ -162,7 +162,7 @@ export function LandingPage({
             <a href="#architecture" className="text-body-sm text-body hover:text-ink no-underline">
               {dmCopy(zh, "landing.nav.arch")}
             </a>
-            <Link href="/docs" className="text-body-sm text-body hover:text-ink no-underline">
+            <Link prefetch={false} href="/docs" className="text-body-sm text-body hover:text-ink no-underline">
               {dmCopy(zh, "landing.nav.docs")}
             </Link>
           </nav>
@@ -257,6 +257,7 @@ export function LandingPage({
                     {dmCopy(zh, "landing.nav.arch")}
                   </a>
                   <Link
+                    prefetch={false}
                     href="/docs"
                     onClick={() => setMobileNavOpen(false)}
                     className="py-2 text-body-md font-medium text-ink no-underline border-b border-hairline"
@@ -579,7 +580,7 @@ export function LandingPage({
                   size="lg"
                   className="dm-landing-soft-pill"
                 >
-                  <Link href="/docs/guide/overview" data-testid="closing-docs-btn">
+                  <Link prefetch={false} href="/docs/guide/overview" data-testid="closing-docs-btn">
                     {dmCopy(zh, "landing.cta.rightBtn")}
                   </Link>
                 </Button>
@@ -610,7 +611,7 @@ export function LandingPage({
             <a href="#architecture" className="text-body-sm text-body hover:text-ink no-underline">
               {dmCopy(zh, "landing.nav.arch")}
             </a>
-            <Link href="/docs" className="text-body-sm text-body hover:text-ink no-underline">
+            <Link prefetch={false} href="/docs" className="text-body-sm text-body hover:text-ink no-underline">
               {dmCopy(zh, "landing.nav.docs")}
             </Link>
           </div>

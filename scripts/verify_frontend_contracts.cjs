@@ -16,6 +16,23 @@ assert(
   owner.email === "visual-fixture@example.com" ||
     owner.synthetic_owner === true,
 );
+
+// Measure decoded JS so compression and the fixture proxy cannot mask a
+// regression such as eagerly importing the Markdown renderer on public routes.
+async function checkEntryScripts(page, limit) {
+  const bytes = await page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .filter((entry) =>
+        /^\/_next\/static\/.*\.js$/.test(new URL(entry.name).pathname),
+      )
+      .reduce((sum, entry) => sum + entry.decodedBodySize, 0),
+  );
+  const route = new URL(page.url()).pathname;
+  assert(bytes > 0, `Missing JS measurements for ${route}`);
+  assert(bytes <= limit, `${route} loaded ${bytes} JS bytes (limit ${limit})`);
+}
+
 (async () => {
   fs.mkdirSync(output, { recursive: true, mode: 0o700 });
   const browser = await chromium.launch({
@@ -73,6 +90,30 @@ assert(
       "temporary",
     );
     const storage = await auth.storageState();
+    // Only the history response is synthetic. Exercise the real lazy chunk
+    // without sending a message or invoking a model.
+    await p.route("**/api/me/router", (route) =>
+      route.fulfill({
+        json: {
+          session: {},
+          items: [
+            {
+              id: "synthetic-reply",
+              state: "completed",
+              data: { origin: "user", text: "Test", reply: "**Formatted reply**" },
+            },
+          ],
+        },
+      }),
+    );
+    await p.goto(base + "/workspace");
+    const history = p.getByTestId("assistant-recent-conversation");
+    await history.getByRole("button").click();
+    await history
+      .locator('[data-streamdown="strong"]')
+      .filter({ hasText: "Formatted reply" })
+      .waitFor();
+    checks.push("lazy_reply");
     await auth.close();
     checks.push("real_go_login");
     async function check(name, page, fn, meta = {}) {
@@ -289,6 +330,8 @@ assert(
               if (name.startsWith("chat"))
                 await page.locator("textarea[name=message]").waitFor();
               await page.waitForTimeout(250);
+              if (name === "landing") await checkEntryScripts(page, 1_650_000);
+              if (name === "home") await checkEntryScripts(page, 2_700_000);
               await geometry(page);
               await contrast(page);
               if (
@@ -705,6 +748,7 @@ assert(
             await page.goto(base + "/login");
             await page.getByTestId("auth-card").waitFor();
             await page.waitForTimeout(150);
+            await checkEntryScripts(page, 1_650_000);
             await geometry(page);
             await contrast(page);
             const showcase = page.getByTestId("auth-showcase");

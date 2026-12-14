@@ -25,13 +25,13 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
     <main data-testid="auth" className="dm-auth">
       <div className="dm-auth-pane">
         <header className="dm-auth-bar">
-          <Link data-testid="wordmark" href="/" className="dm-wordmark">
+          <Link data-testid="wordmark" prefetch={false} href="/" className="dm-wordmark">
             <BrandMarkImage size={26} />
             <span>DeerMate</span>
           </Link>
           <div className="flex items-center gap-1.5">
             <Button asChild variant="ghost" size="sm">
-              <Link href="/" data-testid="auth-home-link">
+              <Link prefetch={false} href="/" data-testid="auth-home-link">
                 <ArrowLeft className="size-3.5" />
                 {dmCopy(zh, "auth.nav.home")}
               </Link>
@@ -65,7 +65,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
             {dmCopy(zh, "auth.footer.brand")}
           </Text>
           <Button asChild variant="ghost" size="sm">
-            <Link href="/docs/guide/overview">
+            <Link prefetch={false} href="/docs/guide/overview">
               {dmCopy(zh, "auth.nav.docs")}
               <ArrowUpRight className="size-3.5" />
             </Link>

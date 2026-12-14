@@ -998,3 +998,19 @@ rulesets只读API返回空列表，经典branch protection读取403，当前保�
   - **首页粒子画布离屏暂停与批处理渲染**：`AmbientParticleField` 接入 `IntersectionObserver`（离屏即停、入屏再启，并输出可读属性 `data-animating` / `data-variant`）与 `visibilitychange`（`document.hidden` 时暂停），改为仅在 `resize` 与主题 `MutationObserver` 更新缓存颜色变量（帧循环零 `getComputedStyle`），采用平方距离判断并将 740 粒子的绘制合并为每帧至多 3 次 `beginPath/fill` 调用。
   - **演示视频真按需加载**：主舞台替换为轻量 `<img data-testid="showcase-poster">`（复用 `24 KB` WebP 海报），移除 `stageVideoRef` 与挂载自动播放 effect，仅在点击打开 `Dialog` 后渲染 `<video>` 并触发请求。
 - **本地验证与遗留说明（本地已验证，尚未部署到托管实例）**：通过 `sync_design_tokens.py --check`、`design_gate.py`（100 UI 文件）、`pytest -q tests/test_design_system.py tests/test_product_docs.py tests/test_frontend_overlay.py`（`82 passed`）、受影响 10 文件 `eslint` 与全量 `tsc --noEmit`（0 错 0 警）、Rstest 全套 9 文件 `47` 项及改动相关 4 文件 `12` 项复测（含 [workspace-request-path.test.ts](../frontend/overlay/tests/unit/deermate/workspace-request-path.test.ts)、[landing-canvas.dom.test.tsx](../frontend/overlay/tests/unit/deermate/landing-canvas.dom.test.tsx) 与更新的 [auth.dom.test.tsx](../frontend/overlay/tests/unit/deermate/auth.dom.test.tsx)、[landing.dom.test.tsx](../frontend/overlay/tests/unit/deermate/landing.dom.test.tsx)）、Next.js 16.4.6 `next build --webpack`（177 页与 `ƒ Proxy`，无 `middleware` 弃用警告）；在本地 `design_visual_fixture.py` 实测初始化前 `/workspace -> HTTP 307 /setup`、初始化后未登录 `/workspace -> HTTP 307 /login?next=%2Fworkspace`、`/workspace/work?tab=done&task_id=42 -> HTTP 307 /login?next=%2Fworkspace%2Fwork%3Ftab%3Ddone%26task_id%3D42`、伪造 `X-DeerMate-Request-Path: //evil.example` 被剥离回退 `/login?next=%2Fworkspace`、`/login` SSR HTML `#email`/`#password` 无 `disabled`；Playwright 实测首页初始加载与全程滚动 `.mp4` 请求数为 `0`、点击播放后按需触发 `1` 次、中段滚动时 `hero`/`closing` 粒子均处于 `data-animating="false"`；分片 [verify_frontend_contracts.cjs](../scripts/verify_frontend_contracts.cjs) 合并通过 **143/143** 项五宽度双主题检查（0 失败 / 0 错误 / 0 模型提交）。线上观测到的 `/login` 短暂 `503` 与健康检查超时可通过减少首页 5 MB 并发带宽占用显著缓解，而是否触及 ECS CPU 或带宽配额上限仍需结合云主机运行期监控指标核实；本地已验证，尚未部署到托管实例。
+
+## 2026-12-14 · 延后入口页的富文本渲染依赖
+
+- 在 `bac4857` 上把回复渲染器改为按需加载，减少次要链接的预取。工作台服务端跳转、画布离屏暂停、视频点击加载均为已有行为。另在 `30db66c` 上单独移植性能变更，避开助手首页改版。
+- 生产构建用 Next.js 16.4.6 Turbopack，Chromium 1440 × 900，独立上下文访问后等待 2.3 秒。下表为同一套本地环境的单轮资源计数，gzip 按每个脚本独立压缩估算，包含水合后加载的脚本。工作台使用合成账户，无展开回复。
+
+| 入口 | 脚本数 | JS gzip 字节 | 全部请求数 |
+| --- | --- | --- | --- |
+| 首页 | 33 → 19 | 892,040 → 382,307 | 43 → 27 |
+| 登录页 | 33 → 19 | 892,112 → 382,091 | 44 → 26 |
+| 匿名工作台跳转后 | 33 → 19 | 892,112 → 382,091 | 45 → 27 |
+| 已登录工作台 | 46 → 32 | 1,134,863 → 633,417 | 79 → 62 |
+
+- Chromium 直连本地 Next，下载 250,000 字节/秒，延迟 120 毫秒，三次冷启动。登录提交按钮可用时间中位数从 4,484 毫秒降至 2,570 毫秒。首次内容绘制中位数从 880 毫秒变为 888 毫秒。限速实验不代表中国内地实网表现。
+- [验证方法和限制](change-notes/entry-performance-2026-12-14.md)。浏览器复查了 SSR 输入可用、工作台请求伪造路径头被替换、离屏及模拟隐藏的动画暂停和恢复、点击播放、打开文档及回复格式化。没有变更域名、ECS 或线上版本。
+- 本地验收通过。Turbopack 与 webpack 生产构建完成，`pnpm lint`、`pnpm typecheck` 和 `pnpm test run --pool.maxWorkers 2 --pool.minWorkers 1` 通过，344 份测试文件共 3,557 项。`node scripts/verify_frontend_contracts.cjs` 五种宽度、两种主题共 144 项通过，0 失败、0 页面错误、0 模型提交。`product_docs.py --write` 与 `--base bac4857`、设计和令牌检查通过，设计、文档与覆盖层 pytest 共 82 项通过。

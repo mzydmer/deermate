@@ -23,9 +23,13 @@ rs.mock("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch,
     ...rest
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
-    <a href={href} {...rest}>
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    href: string;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} data-prefetch={prefetch} {...rest}>
       {children}
     </a>
   ),
@@ -97,6 +101,8 @@ test("AuthFrame renders split-screen showcase vector topology, locale switch, an
 
   const docsLink = screen.getByRole("link", { name: /阅读产品文档/ });
   expect(docsLink.getAttribute("href")).toBe("/docs/guide/overview");
+  expect(docsLink.dataset.prefetch).toBe("false");
+  expect(screen.getByTestId("auth-home-link").dataset.prefetch).toBe("false");
 
   fireEvent.click(screen.getByRole("button", { name: "切换界面语言" }));
   expect(changeLocale).toHaveBeenCalledWith("en-US");

@@ -1,9 +1,33 @@
 "use client";
-import { SafeStreamdown } from "@/core/streamdown/components";
+
+import { lazy, Suspense, type ComponentType } from "react";
+
+import { stripLeakedSystemTags } from "@/core/streamdown/preprocess";
 
 import { DeerMark } from "../brand";
 
 import { ScrollArea } from "./overlays";
+
+function PlainReply({ children }: { children: string }) {
+  return (
+    <div className="break-words whitespace-pre-wrap">
+      {stripLeakedSystemTags(children)}
+    </div>
+  );
+}
+
+// Public pages share this UI entry point. Only load Markdown, diagrams and
+// highlighting when a reply is actually rendered.
+const RichReply = lazy<ComponentType<{ children: string }>>(async () => {
+  try {
+    const { SafeStreamdown } = await import("@/core/streamdown/components");
+    return { default: SafeStreamdown };
+  } catch {
+    // Keep the reply readable if a chunk fails on a slow connection.
+    return { default: PlainReply };
+  }
+});
+
 export function AssistantAvatar() {
   return (
     <span
@@ -54,7 +78,9 @@ export function MessageBody({
       }}
     >
       <div className="text-body-sm text-ink [&_p]:my-2 [&_code]:font-mono [&_pre]:overflow-x-auto [&_pre]:text-code [&_table]:w-full [&_table]:border-collapse [&_td]:border-b [&_td]:border-hairline [&_td]:p-2 [&_th]:text-left">
-        <SafeStreamdown>{value}</SafeStreamdown>
+        <Suspense fallback={<PlainReply>{value}</PlainReply>}>
+          <RichReply>{value}</RichReply>
+        </Suspense>
       </div>
     </ScrollArea>
   );

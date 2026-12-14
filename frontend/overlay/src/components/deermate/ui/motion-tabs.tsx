@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { Button } from "@/components/deermate/ui";
+import { Button } from "./button";
 
 export function MotionTabs({
   items,

@@ -13,9 +13,13 @@ rs.mock("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch,
     ...rest
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
-    <a href={href} {...rest}>
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    href: string;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} data-prefetch={prefetch} {...rest}>
       {children}
     </a>
   ),
@@ -59,6 +63,10 @@ test("renders hero, omits quickstart terminal box, and routes dual CTA", () => {
   expect(screen.getByTestId("closing-docs-btn").getAttribute("href")).toBe(
     "/docs/guide/overview",
   );
+  for (const link of document.querySelectorAll('a[href^="/docs"]')) {
+    expect(link.getAttribute("data-prefetch")).toBe("false");
+  }
+  expect(screen.getByTestId("landing-hero-cta").dataset.prefetch).toBeUndefined();
 });
 
 test("workflow MotionTabs switches diagrams and architecture node updates spec", () => {
