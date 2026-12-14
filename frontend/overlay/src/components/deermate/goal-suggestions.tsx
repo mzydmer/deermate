@@ -1,20 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { dmCopy } from "@/components/deermate/i18n/copy";
-import {
-  Button,
-  Card,
-  ErrorBanner,
-  SectionHeader,
-  Text,
-} from "@/components/deermate/ui";
+import { ErrorBanner } from "@/components/deermate/ui";
+import { Button, Card, Heading, Text } from "@/components/deermate/ui";
 
-import { AssistantSuggestionItemCard } from "./patterns/assistant-home-surfaces";
 import { workspaceAPI } from "./workspace-api";
 
 type Suggestion = { fact_id: string; fact_revision: number; question: string };
@@ -119,12 +112,11 @@ export function GoalSuggestions({
       as="section"
       className="dm-goal-suggestions"
     >
-      <SectionHeader
-        icon={Sparkles}
-        title={dmCopy(zh, "goal-suggestions.something.else.to.explore.74a2ec")}
-      />
+      <Heading level={2}>
+        {dmCopy(zh, "goal-suggestions.something.else.to.explore.74a2ec")}
+      </Heading>
       {query.data.suggestions.slice(0, 2).map((v) => (
-        <AssistantSuggestionItemCard key={v.fact_id}>
+        <div key={v.fact_id}>
           <p>{v.question}</p>
           <Text as="p" size="caption" tone="muted" className="">
             {dmCopy(
@@ -154,7 +146,7 @@ export function GoalSuggestions({
               {dmCopy(zh, "goal-suggestions.not.interested.965c55")}
             </Button>
           </div>
-        </AssistantSuggestionItemCard>
+        </div>
       ))}
       {current && (
         <p role="status">
