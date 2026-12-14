@@ -6,7 +6,7 @@
 
 | 范围 | 实际状态 | 可复核来源 |
 | --- | --- | --- |
-| 入口脚本按需加载 | 以 `bac4857` 为基线。首页、登录页及工作台延后加载消息渲染器，补充浏览器体积检查。仅本地验证，未部署 | [验证与限制](change-notes/entry-performance-2026-12-14.md) |
+| 入口脚本按需加载 | 在 `bac4857` 和线上交互基线 `30db66c` 分别完成本地验证。首页、登录页及工作台延后加载消息渲染器，补充浏览器体积检查。仅本地验证，未部署 | [验证与限制](change-notes/entry-performance-2026-12-14.md) |
 | 运行时代码 | main `aa9896968367ec192fb07f95813e073b3d7e716a`；Go 控制/认证/API，Python DeerFlow/Worker/MCP/SSH，受管 React overlay | [SPEC](SPEC.md)、[架构](architecture.md)、[唯一上游锁](../deploy/deerflow.lock) |
 | #1–9 旧问题 | 已关闭；后续修复不重复合并旧 issues worktree | GitHub Issues/已合并 PR；详细范围见历史 STATUS |
 | 记忆/授权写竞争 | writer intent 修复已合入 main；42 项实际 API 冷恢复与 Go race 有留存证据 | [修复说明](change-notes/memory-write-confirmation-2026-11-17.md)、[恢复收据](verification/memory-authorization-restore-2026-11-17.json) |
