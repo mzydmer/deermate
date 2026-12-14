@@ -85,6 +85,7 @@ export function HeaderActions({
         label={dmCopy(zh, "common.docs")}
         icon={<BookOpen className="size-4" />}
         href="/docs/guide/overview"
+        prefetch={false}
       />
       <IconButton
         label={dmCopy(zh, "common.theme")}

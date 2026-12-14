@@ -13,9 +13,13 @@ rs.mock("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch,
     ...rest
-  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
-    <a href={href} {...rest}>
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    href: string;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} data-prefetch={prefetch} {...rest}>
       {children}
     </a>
   ),
@@ -59,6 +63,10 @@ test("renders hero, omits quickstart terminal box, and routes dual CTA", () => {
   expect(screen.getByTestId("closing-docs-btn").getAttribute("href")).toBe(
     "/docs/guide/overview",
   );
+  for (const link of document.querySelectorAll('a[href^="/docs"]')) {
+    expect(link.getAttribute("data-prefetch")).toBe("false");
+  }
+  expect(screen.getByTestId("landing-hero-cta").dataset.prefetch).toBeUndefined();
 });
 
 test("workflow MotionTabs switches diagrams and architecture node updates spec", () => {
@@ -75,19 +83,31 @@ test("workflow MotionTabs switches diagrams and architecture node updates spec",
   expect(screen.getByTestId("arch-node-tag").textContent).toBe("Worker & Adapters");
 });
 
-test("video modal opens on play trigger and restores focus on Escape", async () => {
+test("video modal loads showcase MP4 only on click and restores focus on Escape", async () => {
   render(<LandingPage initialLocale="zh-CN" />);
+
+  expect(document.querySelectorAll("video").length).toBe(0);
+  expect(screen.getByTestId("showcase-poster").getAttribute("src")).toBe(
+    "/deermate/media/deermate-showcase-poster.webp",
+  );
 
   const playTrigger = screen.getByTestId("showcase-play-btn");
   playTrigger.focus();
   fireEvent.click(playTrigger);
 
   await screen.findByRole("dialog");
-  expect(screen.getByTestId("video-modal")).toBeTruthy();
+  const modal = screen.getByTestId("video-modal");
+  expect(modal).toBeTruthy();
+  const modalVideo = modal.querySelector("video");
+  expect(modalVideo).toBeTruthy();
+  expect(modalVideo?.getAttribute("src")).toBe(
+    "/deermate/media/deermate-showcase.mp4",
+  );
 
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelectorAll("video").length).toBe(0);
     expect(document.activeElement).toBe(playTrigger);
   });
 });

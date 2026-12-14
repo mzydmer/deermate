@@ -11,6 +11,30 @@ type Dot = {
   warm: boolean;
 };
 
+type CanvasTokens = {
+  dark: boolean;
+  ink: string;
+  link: string;
+  warn: string;
+};
+
+function isElementInViewport(el: Element): boolean {
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    return false;
+  }
+  const viewHeight =
+    window.innerHeight || document.documentElement.clientHeight || 900;
+  const viewWidth =
+    window.innerWidth || document.documentElement.clientWidth || 1280;
+  return (
+    rect.bottom > 0 &&
+    rect.top < viewHeight &&
+    rect.right > 0 &&
+    rect.left < viewWidth
+  );
+}
+
 export function AmbientParticleField({
   variant,
   focusTarget,
@@ -39,6 +63,7 @@ export function AmbientParticleField({
     const context = ctx;
 
     const host = canvasEl.parentElement;
+    const observeTarget = host ?? canvasEl;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const dotCount = variant === "closing" ? 620 : 120;
     const dots: Dot[] = Array.from({ length: dotCount }, (_, idx) => ({
@@ -56,17 +81,152 @@ export function AmbientParticleField({
     let width = 1120;
     let height = variant === "closing" ? 380 : 620;
     let rafId = 0;
-    const focus = { x: focusSideRef.current, y: 0.5, tx: focusSideRef.current, ty: 0.5, mx: -9999, my: -9999 };
+    let active = true;
+    let inViewport =
+      typeof IntersectionObserver === "undefined"
+        ? true
+        : isElementInViewport(observeTarget);
+    const focus = {
+      x: focusSideRef.current,
+      y: 0.5,
+      tx: focusSideRef.current,
+      ty: 0.5,
+      mx: -9999,
+      my: -9999,
+    };
 
-    function readTokens() {
+    function readTokens(): CanvasTokens {
       const cs = getComputedStyle(document.documentElement);
       const dark = document.documentElement.classList.contains("dark");
       return {
         dark,
         ink: cs.getPropertyValue("--ds-colors-ink").trim() || "currentColor",
         link: cs.getPropertyValue("--ds-colors-link").trim() || "currentColor",
-        warn: cs.getPropertyValue("--ds-colors-warning").trim() || "currentColor",
+        warn:
+          cs.getPropertyValue("--ds-colors-warning").trim() || "currentColor",
       };
+    }
+
+    let tokens = readTokens();
+
+    const shouldAnimate = () =>
+      active && inViewport && !document.hidden && !motion.matches;
+
+    const haloMinSq = 55 * 55;
+    const haloMaxSq = 245 * 245;
+    const pushMaxSq = 110 * 110;
+    const linkPts: number[] = [];
+    const warnPts: number[] = [];
+
+    function drawBatch(pts: number[], fillStyle: string, alpha: number) {
+      if (pts.length === 0) return;
+      context.beginPath();
+      for (let i = 0; i < pts.length; i += 3) {
+        const px = pts[i]!;
+        const py = pts[i + 1]!;
+        const r = pts[i + 2]!;
+        context.moveTo(px + r, py);
+        context.arc(px, py, r, 0, Math.PI * 2);
+      }
+      context.fillStyle = fillStyle;
+      context.globalAlpha = alpha;
+      context.fill();
+    }
+
+    function drawFrame(advance: boolean) {
+      const { dark, ink, link, warn } = tokens;
+      context.clearRect(0, 0, width, height);
+      if (variant === "closing") {
+        if (focus.mx < -900) {
+          focus.tx = focusSideRef.current;
+        }
+        if (advance) {
+          focus.x += (focus.tx - focus.x) * 0.06;
+          focus.y += (focus.ty - focus.y) * 0.06;
+        }
+      }
+      const fx = focus.x * width;
+      const fy = focus.y * height;
+
+      linkPts.length = 0;
+      warnPts.length = 0;
+
+      context.beginPath();
+      for (const dot of dots) {
+        if (advance && !motion.matches) {
+          dot.x += dot.vx;
+          dot.y += dot.vy;
+          if (dot.x < 0 || dot.x > 1) dot.vx *= -1;
+          if (dot.y < 0 || dot.y > 1) dot.vy *= -1;
+        }
+        let px = dot.x * width;
+        let py = dot.y * height;
+        if (!motion.matches && focus.mx > -999) {
+          const dx = px - focus.mx;
+          const dy = py - focus.my;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 1 && dSq < pushMaxSq) {
+            const d = Math.sqrt(dSq);
+            const push = (1 - d / 110) * 14;
+            px += (dx / d) * push;
+            py += (dy / d) * push;
+          }
+        }
+        if (variant === "closing") {
+          const fdx = px - fx;
+          const fdy = py - fy;
+          const fdSq = fdx * fdx + fdy * fdy;
+          if (fdSq > haloMinSq && fdSq < haloMaxSq) {
+            const r = dot.r * 1.15;
+            if (dot.warm) {
+              warnPts.push(px, py, r);
+            } else {
+              linkPts.push(px, py, r);
+            }
+            continue;
+          }
+        }
+        context.moveTo(px + dot.r, py);
+        context.arc(px, py, dot.r, 0, Math.PI * 2);
+      }
+
+      context.fillStyle = ink;
+      context.globalAlpha =
+        variant === "closing" ? (dark ? 0.22 : 0.16) : dark ? 0.14 : 0.1;
+      context.fill();
+
+      drawBatch(linkPts, link, dark ? 0.68 : 0.58);
+      drawBatch(warnPts, warn, dark ? 0.52 : 0.44);
+      context.globalAlpha = 1;
+    }
+
+    function stopLoop() {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      canvasEl.dataset.animating = "false";
+    }
+
+    function tick() {
+      rafId = 0;
+      if (!shouldAnimate()) {
+        canvasEl.dataset.animating = "false";
+        return;
+      }
+      drawFrame(true);
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function syncLoop() {
+      if (shouldAnimate()) {
+        canvasEl.dataset.animating = "true";
+        if (rafId === 0) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } else {
+        stopLoop();
+      }
     }
 
     function resize() {
@@ -80,6 +240,8 @@ export function AmbientParticleField({
       canvasEl.width = Math.round(width * dpr);
       canvasEl.height = Math.round(height * dpr);
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tokens = readTokens();
+      drawFrame(false);
     }
 
     const onPointerMove = (event: PointerEvent) => {
@@ -98,94 +260,71 @@ export function AmbientParticleField({
       focus.my = -9999;
     };
 
-    resize();
-    window.addEventListener("resize", resize);
-    host?.addEventListener("pointermove", onPointerMove);
-    host?.addEventListener("pointerleave", onPointerLeave);
-
-    function drawFrame() {
-      const { dark, ink, link, warn } = readTokens();
-      context.clearRect(0, 0, width, height);
-      if (variant === "closing") {
-        if (focus.mx < -900) {
-          focus.tx = focusSideRef.current;
-        }
-        focus.x += (focus.tx - focus.x) * 0.06;
-        focus.y += (focus.ty - focus.y) * 0.06;
-      }
-      const fx = focus.x * width;
-      const fy = focus.y * height;
-
-      for (const dot of dots) {
-        if (!motion.matches) {
-          dot.x += dot.vx;
-          dot.y += dot.vy;
-          if (dot.x < 0 || dot.x > 1) dot.vx *= -1;
-          if (dot.y < 0 || dot.y > 1) dot.vy *= -1;
-        }
-        let px = dot.x * width;
-        let py = dot.y * height;
-        if (!motion.matches && focus.mx > -999) {
-          const dx = px - focus.mx;
-          const dy = py - focus.my;
-          const d = Math.hypot(dx, dy);
-          if (d > 1 && d < 110) {
-            const push = (1 - d / 110) * 14;
-            px += (dx / d) * push;
-            py += (dy / d) * push;
-          }
-        }
-        const fd = Math.hypot(px - fx, py - fy);
-        const inHalo = variant === "closing" && fd > 55 && fd < 245;
-        context.beginPath();
-        context.arc(px, py, inHalo ? dot.r * 1.15 : dot.r, 0, Math.PI * 2);
-        if (inHalo) {
-          context.fillStyle = dot.warm ? warn : link;
-          context.globalAlpha = dot.warm ? (dark ? 0.52 : 0.44) : (dark ? 0.68 : 0.58);
-        } else {
-          context.fillStyle = ink;
-          context.globalAlpha =
-            variant === "closing"
-              ? dark
-                ? 0.22
-                : 0.16
-              : dark
-                ? 0.14
-                : 0.1;
-        }
-        context.fill();
-      }
-      context.globalAlpha = 1;
-
-      if (!motion.matches) {
-        rafId = window.requestAnimationFrame(drawFrame);
-      }
-    }
-
-    drawFrame();
+    const onResize = () => {
+      resize();
+      syncLoop();
+    };
 
     const onMotionChange = () => {
-      window.cancelAnimationFrame(rafId);
-      drawFrame();
+      syncLoop();
+      if (motion.matches) {
+        drawFrame(false);
+      }
     };
-    const observer = new MutationObserver(() => {
-      if (motion.matches) drawFrame();
+
+    const themeObserver = new MutationObserver(() => {
+      tokens = readTokens();
+      if (rafId === 0) {
+        drawFrame(false);
+      }
     });
-    observer.observe(document.documentElement, {
+    themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
+
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const latest = entries[entries.length - 1];
+          inViewport = Boolean(latest?.isIntersecting);
+          syncLoop();
+        },
+        { threshold: 0 },
+      );
+      intersectionObserver.observe(observeTarget);
+    }
+
+    resize();
+    syncLoop();
+
+    window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", syncLoop);
+    host?.addEventListener("pointermove", onPointerMove);
+    host?.addEventListener("pointerleave", onPointerLeave);
     motion.addEventListener("change", onMotionChange);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
+      active = false;
+      stopLoop();
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", syncLoop);
       host?.removeEventListener("pointermove", onPointerMove);
       host?.removeEventListener("pointerleave", onPointerLeave);
       motion.removeEventListener("change", onMotionChange);
-      observer.disconnect();
+      themeObserver.disconnect();
+      intersectionObserver?.disconnect();
     };
   }, [variant]);
 
-  return <canvas ref={canvasRef} className="dm-landing-canvas" aria-hidden="true" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      data-variant={variant}
+      data-animating="false"
+      className="dm-landing-canvas"
+      aria-hidden="true"
+    />
+  );
 }

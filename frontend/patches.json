@@ -42,6 +42,28 @@
     ]
   },
   {
+    "path": "src/app/workspace/layout.tsx",
+    "sha256": "9fc9f7f8624a40f2c14be3b1ff5d3cbb964fd2565a9e5b430ec7f7a92dd9c29a",
+    "replace": [
+      [
+        "import { redirect } from \"next/navigation\";",
+        "import { headers } from \"next/headers\";\nimport { redirect } from \"next/navigation\";"
+      ],
+      [
+        "import { WorkspaceLoginRedirect } from \"@/components/workspace/workspace-login-redirect\";\n",
+        ""
+      ],
+      [
+        "import { ACCOUNT_DISABLED_LOGIN_URL, assertNever } from \"@/core/auth/types\";",
+        "import {\n  ACCOUNT_DISABLED_LOGIN_URL,\n  assertNever,\n  buildLoginUrl,\n} from \"@/core/auth/types\";\nimport {\n  WORKSPACE_REQUEST_PATH_HEADER,\n  resolveWorkspaceRedirectTarget,\n} from \"@/core/auth/workspace-request-path\";"
+      ],
+      [
+        "    case \"unauthenticated\":\n      // Not redirect(): a layout cannot read the request URL, so the browser\n      // carries the page it is on into `next`.\n      content = <WorkspaceLoginRedirect />;\n      break;",
+        "    case \"unauthenticated\": {\n      const requestHeaders = await headers();\n      const nextPath = resolveWorkspaceRedirectTarget(\n        requestHeaders.get(WORKSPACE_REQUEST_PATH_HEADER),\n      );\n      redirect(buildLoginUrl(nextPath));\n    }"
+      ]
+    ]
+  },
+  {
     "path": "src/components/workspace/copy-button.tsx",
     "sha256": "e7c1f15190c1e06ac85f8c396cb38abbbca69c7b8bf12eccc5549500bacdf61e",
     "replace": [
