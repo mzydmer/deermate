@@ -33,17 +33,19 @@ type Config struct {
 
 var restoreMemoryDeletionPath = regexp.MustCompile(`^/api/me/memories/[a-zA-Z0-9_-]+$`)
 var restoreAuthorizationRevocationPath = regexp.MustCompile(`^/api/agent-authorizations/[a-zA-Z0-9_-]+/revocations$`)
+var restoreTriggerPath = regexp.MustCompile(`^/api/me/triggers/[a-zA-Z0-9_-]+$`)
 var deploymentMarker = regexp.MustCompile(`^[1-9][0-9]{0,19}/[0-9a-f]{40}$`)
 
 type Server struct {
-	Store           *Store
-	cfg             Config
-	mux             *http.ServeMux
-	engine          *runtimeAdapter
-	dummy           string
+	Store                 *Store
+	cfg                   Config
+	mux                   *http.ServeMux
+	engine                *runtimeAdapter
+	dummy                 string
 	hashing               chan struct{}
 	memoryDelivery        chan struct{}
 	consolidationDelivery chan struct{}
+	triggerDelivery       chan struct{}
 	githubTransport       http.RoundTripper
 	continuousLanes       map[string]chan struct{}
 }
@@ -75,7 +77,7 @@ func NewServer(store *Store, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Store: store, cfg: cfg, mux: http.NewServeMux(), engine: engine, dummy: dummy, hashing: make(chan struct{}, 4), memoryDelivery: make(chan struct{}, 1), consolidationDelivery: make(chan struct{}, 1)}
+	s := &Server{Store: store, cfg: cfg, mux: http.NewServeMux(), engine: engine, dummy: dummy, hashing: make(chan struct{}, 4), memoryDelivery: make(chan struct{}, 1), consolidationDelivery: make(chan struct{}, 1), triggerDelivery: make(chan struct{}, 1)}
 	if err := s.initAuthorizations(); err != nil {
 		return nil, err
 	}
@@ -179,6 +181,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		auth := r.Method == http.MethodPost && (p == "/api/v1/auth/login/local" || p == "/api/v1/auth/logout")
 		safety := r.Method == http.MethodDelete && restoreMemoryDeletionPath.MatchString(p)
 		safety = safety || (r.Method == http.MethodPost && restoreAuthorizationRevocationPath.MatchString(p))
+		safety = safety || ((r.Method == http.MethodDelete || r.Method == http.MethodPatch) && restoreTriggerPath.MatchString(p))
 		if !read && !auth && !safety {
 			fail(w, http.StatusServiceUnavailable, "restore_quarantine", "Restored state is under operator review; new work and changes are paused")
 			return
@@ -232,6 +235,8 @@ func (s *Server) routes() {
 	s.memoryRoutes()
 	s.briefingRoutes()
 	s.briefingActionRoutes()
+	s.triggerRoutes()
+	s.proactiveInboxRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"status": "ok", "backend": "go"})
 	})
@@ -571,7 +576,7 @@ func (s *Server) preferences(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.continuous/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.continuous:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.briefing/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.briefing:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.memory/") || r.URL.Path == "/api/memory" || strings.HasPrefix(r.URL.Path, "/api/memory/") {
+	if strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.continuous/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.continuous:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.briefing/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.briefing:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.triggers/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.triggers:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.memory/") || r.URL.Path == "/api/memory" || strings.HasPrefix(r.URL.Path, "/api/memory/") {
 		fail(w, 403, "personal_api_required", "Use the personal memory API")
 		return
 	}

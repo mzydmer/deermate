@@ -37,6 +37,11 @@ export function WorkspaceNavChatList() {
       icon: ListChecks,
     },
     {
+      href: "/workspace/scheduled-tasks",
+      title: dmCopy(zh, "nav.reminders"),
+      icon: CalendarClock,
+    },
+    {
       href: "/workspace/memory",
       title: dmCopy(zh, "workspace-nav-chat-list.about.you.38ca3c"),
       icon: UserRound,
@@ -84,11 +89,6 @@ export function WorkspaceAdvancedNav() {
         "workspace-nav-chat-list.tools.and.capabilities.fb0340",
       ),
       icon: Blocks,
-    },
-    {
-      href: "/workspace/scheduled-tasks",
-      title: dmCopy(zh, "workspace-nav-chat-list.scheduled.tasks.9fe862"),
-      icon: CalendarClock,
     },
     {
       href: "/workspace/agents",

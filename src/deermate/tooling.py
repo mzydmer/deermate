@@ -22,6 +22,7 @@ def runtime_config() -> dict:
                 "deermate.briefing_middleware:BriefingActionMiddleware",
                 "deermate.session_middleware:CodingSessionMiddleware",
                 "deermate.memory_middleware:PersonalMemoryMiddleware",
+                "deermate.triggers_middleware:TriggerMiddleware",
             ]
         },
         "tools": [
@@ -29,6 +30,11 @@ def runtime_config() -> dict:
                 "name": "secretary_route",
                 "group": "secretary",
                 "use": "deermate.continuous_middleware:secretary_route",
+            },
+            {
+                "name": "manage_trigger",
+                "group": "secretary",
+                "use": "deermate.triggers_middleware:manage_trigger",
             },
             {
                 "name": "web_search",
@@ -41,6 +47,11 @@ def runtime_config() -> dict:
         "plugins": [
             {"name": "deermate-continuous", "use": "deermate.continuous:install", "required": True},
             {"name": "deermate-briefing", "use": "deermate.briefing:install", "required": True},
+            {
+                "name": "deermate-triggers",
+                "use": "deermate.triggers:install",
+                "required": True,
+            },
             {
                 "name": "deermate-memory",
                 "use": "deermate.memory:install",

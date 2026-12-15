@@ -26,10 +26,10 @@
 | 变化 | 必查文档 |
 | --- | --- |
 | 对话、执行、状态、停止、恢复 | quickstart / conversations / faq；orchestration |
-| 今日关注、首页动作 | focus；memory |
+| 今日关注、首页动作、定时提醒与主动通知 | focus；memory / proactive-scheduling |
 | 记忆、来源失效、上下文 | memory；technical/memory |
 | 工具或设备授权 | tools / authorization / faq；architecture |
-| 持续秘书、来源、规则和额度 | continuous；orchestration / evaluation |
+| 持续秘书、来源、规则和额度 | continuous；orchestration / proactive-scheduling / evaluation |
 | 架构与研究口径 | 对应 technical 页面；overview 与 changelog 中的能力声明 |
 | 任意客户可见改动 | 对应指南与待发布变更日志 |
 

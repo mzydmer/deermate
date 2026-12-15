@@ -92,15 +92,20 @@
     "slug": "guide/focus",
     "group": "guide",
     "title": "助手首页与最近的事",
-    "description": "查看最近话题与有来源的进展，接着聊或稍后处理。",
-    "updated": "2026-11-09",
+    "description": "查看近期事项与推荐话题，使用「定时与提醒」、顶栏「收件箱」与免打扰设置。",
+    "updated": "2026-12-14",
     "status": "使用指南",
     "sources": [
       "docs/personal-home.md",
       "docs/specs/workspace-assistant-v2.md",
       "docs/specs/workspace-assistant-v2-plan.md",
+      "docs/specs/p1-triggers-proactive-inbox.md",
       "docs/verification/workspace-v2-cloud-2026-11-09.json",
-      "docs/verification/workspace-v2-model-2026-11-09.json"
+      "docs/verification/workspace-v2-model-2026-11-09.json",
+      "frontend/overlay/src/components/deermate/workspace-triggers.tsx",
+      "frontend/overlay/src/components/deermate/workspace-inbox.tsx",
+      "frontend/overlay/src/components/deermate/patterns/trigger-board.tsx",
+      "frontend/overlay/src/components/deermate/triggers/schedule.ts"
     ]
   },
   {
@@ -216,9 +221,9 @@
   {
     "slug": "technical/architecture",
     "group": "technical",
-    "title": "系统架构与设计边界",
-    "description": "面向技术与研究读者的组件职责、数据路径和设计取舍。",
-    "updated": "2026-11-17",
+    "title": "系统架构、标杆对照与演进路线",
+    "description": "面向技术与研究读者的分层职责、Meta Muse / OpenAI Dots / Codex 标杆对照、当前能力全景与分阶段演进路线。",
+    "updated": "2026-12-14",
     "status": "技术方案",
     "sources": [
       "docs/architecture.md",
@@ -241,16 +246,18 @@
       "docs/specs/product-documentation.md",
       "docs/verification/repository-doc-links-2026-11-16.json",
       "docs/change-notes/memory-write-confirmation-2026-11-17.md",
-      "docs/change-notes/frontend-security-2026-11-17.md"
+      "docs/change-notes/frontend-security-2026-11-17.md",
+      "frontend/overlay/src/proxy.ts",
+      "frontend/overlay/src/core/auth/workspace-request-path.ts"
     ]
   },
   {
     "slug": "technical/orchestration",
     "group": "technical",
-    "title": "持续协作与可靠执行",
-    "description": "Router / Worker、原生会话连续性、发送屏障与不确定恢复。",
-    "updated": "2026-11-16",
-    "status": "Alpha 方案",
+    "title": "路由链路、多 Agent 分发与可靠执行",
+    "description": "Go 四通道、持久 Router、无工具 Assessor、原生会话续接、发送屏障，以及多专职 Agent 分发与策略审校演进。",
+    "updated": "2026-12-14",
+    "status": "Alpha · 含演进设计",
     "sources": [
       "docs/specs/m4-continuous-agent.md",
       "docs/specs/m4-continuous-agent-plan.md",
@@ -274,6 +281,7 @@
       "docs/verification/single-host-restore-2026-11-16.json",
       "backend/internal/controlplane/continuous_store.go",
       "backend/internal/controlplane/continuous_runtime.go",
+      "backend/internal/controlplane/continuous_sources.go",
       "backend/internal/controlplane/continuous_store_concurrency_test.go",
       "docs/change-notes/router-shared-sqlite-writer-2026-11-16.md"
     ]
@@ -281,9 +289,9 @@
   {
     "slug": "technical/memory",
     "group": "technical",
-    "title": "记忆、上下文与来源治理",
-    "description": "显式事实、有界检索、来源版本与遗忘屏障。",
-    "updated": "2026-12-08",
+    "title": "记忆治理、情景关联与演进思路",
+    "description": "显式事实、避坑教训、零模型任务情景卡、双时间轴过期清理、可控整理与遗忘屏障，以及混合召回与空间分域演进。",
+    "updated": "2026-12-14",
     "status": "技术方案",
     "sources": [
       "docs/specs/m4-memory-technical-design.md",
@@ -305,6 +313,38 @@
       "src/deermate/memory_consolidation.py",
       "src/deermate/memory.py",
       "frontend/overlay/src/components/deermate/patterns/memory-governance-surfaces.tsx"
+    ]
+  },
+  {
+    "slug": "technical/proactive-scheduling",
+    "group": "technical",
+    "title": "定时任务提醒与主动提醒演进",
+    "description": "梳理 P1 Go 触发器账本、直接调用模型执行、站内主动收件箱与安静时段治理实现，以及 P2/P3 多连接器巡检与多通道触达演进。",
+    "updated": "2026-12-14",
+    "status": "P1 本地已实现 · 含 P2/P3 演进",
+    "sources": [
+      "docs/architecture.md",
+      "docs/roadmap.md",
+      "docs/SPEC.md",
+      "docs/specs/p1-triggers-proactive-inbox.md",
+      "backend/internal/controlplane/server.go",
+      "backend/internal/controlplane/cron.go",
+      "backend/internal/controlplane/triggers.go",
+      "backend/internal/controlplane/proactive_inbox.go",
+      "backend/internal/controlplane/continuous_sources.go",
+      "backend/internal/controlplane/memory_governance.go",
+      "backend/internal/controlplane/briefing.go",
+      "backend/internal/controlplane/briefing_suggestions.go",
+      "backend/internal/controlplane/briefing_actions.go",
+      "src/deermate/triggers.py",
+      "src/deermate/triggers_middleware.py",
+      "frontend/overlay/src/components/deermate/triggers/model.ts",
+      "frontend/overlay/src/components/deermate/triggers/schedule.ts",
+      "frontend/overlay/src/components/deermate/patterns/trigger-surfaces.tsx",
+      "frontend/overlay/src/components/deermate/patterns/trigger-board.tsx",
+      "frontend/overlay/src/components/deermate/patterns/inbox-surfaces.tsx",
+      "frontend/overlay/src/components/deermate/workspace-triggers.tsx",
+      "frontend/overlay/src/components/deermate/workspace-inbox.tsx"
     ]
   },
   {

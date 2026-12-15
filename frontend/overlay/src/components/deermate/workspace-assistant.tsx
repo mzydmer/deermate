@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
+  Clock,
   ListChecks,
   MessageSquarePlus,
   Shield,
@@ -37,6 +38,8 @@ import { AppShell } from "./patterns/shell";
 import { TopBar } from "./patterns/shell";
 import { PersonalGreeting, PersonalMemoryPanel } from "./personal-memory";
 import { SecretaryConversation } from "./secretary-conversation";
+import { type TriggerRecord } from "./triggers/model";
+import { formatRelativeFire } from "./triggers/schedule";
 import { SectionHeader } from "./ui";
 import { workspaceAPI } from "./workspace-api";
 import { HistoryProgress } from "./workspace-memory";
@@ -69,6 +72,7 @@ type Snapshot = {
     timezone: string;
   };
   items: Focus[];
+  upcoming_triggers?: TriggerRecord[];
 };
 type MemorySummary = {
   items: { id: string; content: string; scope: string; expires_at?: number }[];
@@ -190,6 +194,10 @@ export function WorkspaceAssistant() {
         .filter((v) => !v.expires_at || v.expires_at > Date.now() / 1000)
         .slice(0, 3) ?? []);
   const hasFocus = Boolean(snapshot.data?.items.length);
+  const nextReminder = snapshot.data?.upcoming_triggers?.[0];
+  const nextReminderLabel = nextReminder?.next_fire_at
+    ? formatRelativeFire(nextReminder.next_fire_at, nextReminder.timezone, zh)
+    : undefined;
   const modelsReady = !modelsQuery.isLoading && !modelsQuery.error;
   const modelsCount = modelsQuery.models.length;
   const showOnboarding =
@@ -443,6 +451,21 @@ export function WorkspaceAssistant() {
               {creating
                 ? dmCopy(zh, "workspace-assistant.creating..978565")
                 : dmCopy(zh, "workspace-assistant.temporary.chat.777201")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              asChild
+              data-testid="assistant-reminder-pill"
+            >
+              <Link href="/workspace/scheduled-tasks">
+                <Clock size={16} />
+                <span>
+                  {nextReminderLabel
+                    ? `${dmCopy(zh, "assistant.home.nextReminder")} · ${nextReminderLabel}`
+                    : dmCopy(zh, "assistant.home.newReminder")}
+                </span>
+              </Link>
             </Button>
           </div>
           {error && <ErrorBanner role="alert">{error}</ErrorBanner>}

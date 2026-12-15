@@ -170,7 +170,16 @@ func (s *Server) workspaceSnapshot(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "workspace_unavailable", "Workspace evidence is temporarily unavailable")
 		return
 	}
-	respond(w, 200, map[string]any{"profile": profile, "items": items, "checked_at": now.Unix(), "timezone": profile.Timezone})
+	inboxSummary, _ := s.Store.InboxSummaryForOwner(owner, now)
+	upcomingTriggers, _ := s.Store.UpcomingTriggersForOwner(owner, 3)
+	respond(w, 200, map[string]any{
+		"profile":           profile,
+		"items":             items,
+		"inbox_summary":     inboxSummary,
+		"upcoming_triggers": upcomingTriggers,
+		"checked_at":        now.Unix(),
+		"timezone":          profile.Timezone,
+	})
 }
 
 func (s *Server) workspaceFeedback(w http.ResponseWriter, r *http.Request) {

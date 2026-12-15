@@ -148,7 +148,13 @@ func (s *Store) initialize() error {
 	if err = s.initializeBriefingActions(); err != nil {
 		return err
 	}
-	return s.initializeContinuous()
+	if err = s.initializeContinuous(); err != nil {
+		return err
+	}
+	if err = s.initializeProactiveInbox(); err != nil {
+		return err
+	}
+	return s.initializeTriggers()
 }
 
 const userColumns = "id,email,coalesce(password_hash,''),system_role,disabled,needs_setup,token_version,oauth_provider"

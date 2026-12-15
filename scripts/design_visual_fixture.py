@@ -368,6 +368,18 @@ VALUES(?,
                     if k in data.get("ids", []) and data.get("query", "") in v["content"]
                 ]
             }
+        elif path.endswith("/deermate.triggers/actions/execute"):
+            model_name = str(data.get("model") or "deepseek-chat")
+            out = {
+                "ok": True,
+                "thread_id": "visual-thread",
+                "run_id": "run-visual-trigger-01",
+                "summary": (
+                    "今天先做 3 件事：① 回复客户关于报价的邮件；② 复查版本发布清单；"
+                    "③ 下午 3 点前交周报草稿。昨天的接口联调还差最后一步，建议上午收尾。"
+                ),
+                "model": model_name,
+            }
         elif path.endswith("/deermate.memory/actions/consolidate"):
             run_id = data.get("run_id", "")
             with sqlite3.connect(work / "runtime.db") as db:

@@ -12,6 +12,7 @@ import { useI18n } from "@/core/i18n/hooks";
 import { dmCopy } from "../i18n/copy";
 import { Button, IconButton, Spinner, Text } from "../ui";
 import { cn } from "../ui/utils";
+import { WorkspaceInboxControl } from "../workspace-inbox";
 
 export function TopBar({
   title,
@@ -67,6 +68,7 @@ export function HeaderActions({
 
   return (
     <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
+      <WorkspaceInboxControl zh={zh} />
       <Button
         variant="ghost"
         size="sm"

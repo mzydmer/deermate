@@ -1,43 +1,46 @@
-# 记忆、上下文与来源治理
+# 记忆治理、情景关联与演进思路
 
-工作台 v2 复用固定 DeerMem 文件事务和本人 FTS5；Go 负责策略、来源、范围、作业及投递屏障，Python 只承担内部存储和受限模型适配。没有新增向量数据库，也没有开放上游无门禁自动记忆。
+个人助手要真正「越用越顺手」，不仅要记住用户的称呼、时区和长期偏好，还要记得**之前踩过哪些坑、最近做过哪些任务、哪些临时约定已经过时，以及哪些内容被用户要求彻底忘记**。
 
-> 2026-11-09 已部署既有云端实例。本地真实供应方闭环 16 项、独立 Codex 同根两轮、浏览器矩阵 33 项和旧镜像升级保留均有独立记录。云端另完成 22 项可信 HTTPS/API 和 13 项浏览器检查；这些结果不代表研究对照或云端到家庭 Agent 的新闭环。
+DeerMate 在记忆设计上与多数黑盒云端助手截然不同：底层复用固定 DeerMem 文件事务与本人 SQLite FTS5，由 Go 控制面独占策略、范围、生命周期、整理配额与遗忘屏障，Python 仅承担无状态、有界、零重试的内部适配。系统没有引入难审计的黑盒外部向量库，也不开放无门禁的自动记忆写入。
 
 ![记忆生命周期：来源与遗忘屏障](../../../frontend/overlay/public/deermate/docs/diagrams/memory.svg)
 
-图 4：本人表达经来源检查、范围和预算接纳后进入存储；读取与最终注入再次检查，遗忘屏障阻止迟到写回。
+图 1：当前记忆闭环。个人表达经来源检查、范围与预算接纳后入库；读取与任务注入前再次校验有效性与遗忘屏障，防止迟到写回或已删除记录重新渗入上下文。
 
-## 策略与范围
+## 当前已实现的五层记忆能力
 
-新账号采用有版本的产品默认（`episode_recall_enabled` 默认开启，`consolidation_schedule` 默认 `off`）。旧关闭缺乏来源时仍保持关闭，明确暂停不被启动或刷新覆盖；安装 owner 的升级选择由独立、带版本比较的操作记录。自动整理、定期整理、历史任务关联与使用已有记忆分别控制；任意设置变更均推进 `policy_revision` 并使未完成的后台提取或整理作业失效。
+当前仓库已经完成以下五层个人记忆与治理机制的本地实现与离线/浏览器契约验证：
 
-临时话题的负向策略先于运行时话题创建落库。真实 run 的本人身份及话题决定读写边界，客户端标记不能放宽；整个临时话题既不注入、不采集个人记忆，也不生成或召回任务情景卡。
+- **策略版本与临时话题隔离**：新账号默认开启记忆与历史任务关联（`episode_recall_enabled` 开启），定期整理默认关闭（`consolidation_schedule = off`），实现闲置零模型消耗；老账号的既有停用状态完整保留。自动整理、定期整理、历史任务关联与召回使用分别独立控制，任意策略修改均递增 `policy_revision` 并立即作废未完成的后台作业。临时对话在运行时创建前即先落库负向策略，整个话题内既不读取也不写入个人记忆，亦不生成或召回历史情景卡。
+- **分类事实与避坑教训（`lesson`）**：除个人偏好与背景外，明确区分 `lesson`（踩坑教训）、本人私有项目标签（与共享项目 ACL 或设备授权严格分离，仅在当前话题显式提及或绑定该项目时参与召回）以及默认 30 天有效的阶段性要求，避免一次性临时说明长期污染后续对话。
+- **零模型任务情景记忆（`deermate_work_episodes`）与跨任务关联**：当工作进入终态（`completed / failed / cancelled / closed`）或收到独立验证状态变更时，Go 控制面在短事务内确定性生成或更新任务情景卡，并维护 per-owner trigram FTS5 索引（`deermate_episode_fts_{digest}`），全过程零模型调用。情景卡仅保留脱敏后的标题、目标、遗留问题与最多 10 条相对产物路径，绝不复制密钥、凭据或原始长日志。
+- **双时间轴生命周期与确定性过期巡检**：`deermate_memory_refs` 维护 `lifecycle_state`（`active | stale_candidate | archived | forgotten`）、`valid_at`、`invalid_at`、`superseded_by`、`stale_reason`、`last_recalled_at`、`recall_count` 与 `consolidation_run_id`，将「可恢复归档（`archived`）」与「单向永久遗忘（`forgotten` + `deermate_memory_barriers`）」严格分离。零模型巡检函数 `SweepStaleMemories` 自动将过期阶段事实归档（`ttl_expired`）、将已结束工作的关联记忆标记为 `work_closed`、将超过 14 天未曾召回的阶段性条目筛入待清理（`unused_ephemeral`）。对话上下文注入严格只读取 `status='active' AND lifecycle_state='active'`；恢复接口命中遗忘屏障强制返回 `409`。
+- **受硬配额保护的可控定期整理与撤销账本**：手动与定期整理通过 `deermate_memory_consolidations`、`deermate_memory_consolidation_actions` 与预算表实现多重保护：每 owner 每 UTC 日最多 2 次手动整理；开启 `daily` 或 `weekly` 后每周期最多 1 次，且距离上次整理既无新增变更也无 `stale_candidate` 时直接短路跳过。内部无工具整理动作最多读取 25 条候选（6,000 UTF-8 字节上限）、输出上限 768 tokens、`max_retries=0`；结果落库前由 Go 逐条核对 `policy_revision`、原话 `evidence` 子串、敏感词与遗忘屏障，无原文依据的幻觉提案单独丢弃（批次标为 `partial`）。所有由该批次生成的合并或归档均支持整批或单条 `undo` 撤销；模型超时保留原 `operation_id` 进入 `uncertain`，重启仅核对原缓存而不重发模型。
 
-个人偏好与避坑教训（`lesson`）可跨话题复用。项目要求使用本人私有项目标签，与共享项目 ACL 或 Worker 授权不同；只有当前明确提及的项目或原话题绑定才参与召回。阶段要求限定原话题，默认三十天有效；到期或关闭后转入归档或待清理状态。
+## 有界召回与确定性首页推荐边界
 
-## 任务情景记忆与跨任务关联召回
+每次常规对话或持久 Router 启动前，系统在本人范围内确定性加载最多 **5 条 `active` 个人记忆**（优先当前项目关联与个人 `lesson` / `preference`）以及最多 **3 条未归档历史任务情景卡**，并附带稳定溯源 ID 与「历史记录参考、非当前仓库状态或权限授予」声明；每次有效注入同步更新 `last_recalled_at` 与 `recall_count`，为后续过期识别提供真实使用依据。
 
-Go 控制面在工作记录进入终态（`completed`、`failed`、`cancelled`、`closed`）或收到独立验证状态变更时，在短事务内确定性写入或更新 `deermate_work_episodes`，并同步维护 per-owner trigram FTS5 索引（`deermate_episode_fts_{digest}`），全链路零模型调用。非临时话题下已落盘的终态编码任务也会按有界窗口同步情景卡。
+工作台「助手」首页的 `briefing` 近期关注与长期目标话题建议（零模型查看）严格遵守只读边界：单纯刷新首页或查看建议列表绝不触发模型提取或推理；点击「开始这个话题」才创建一次受控讨论，且当用户关闭或暂停记忆时，前后端均严格跳过个人记忆条目。
 
-情景卡对标题、目标、遗留问题与产物列表（仅保留最多 10 条脱敏相对路径/文件名）执行正文过滤，绝不复制密钥、凭据或原始长日志。对话或全局 Router 启动前，有界召回从本人范围内筛选最多 **5 条 `active` 个人记忆**（优先项目关联与个人 `lesson` / `preference`）以及最多 **3 条未归档历史任务情景卡**，附带稳定溯源 ID 与「历史记录参考、非当前仓库状态或权限授予」声明。每次有效注入同步更新 `last_recalled_at` 与 `recall_count`。
+## 标杆对照：Muse、Dots 与长周期漂移教训
 
-## 双时间轴生命周期、过期巡检与遗忘屏障
+横向对照 2026 年主流个人 Agent 的记忆实现，可以清晰看到 DeerMate 的既有优势与待补短板：
 
-`deermate_memory_refs` 扩展 `lifecycle_state`（`active | stale_candidate | archived | forgotten`）、`valid_at`、`invalid_at`、`superseded_by`、`stale_reason`、`last_recalled_at`、`recall_count` 与 `consolidation_run_id`，将「可恢复归档（`archived`）」与「单向永久遗忘（`forgotten` + `deermate_memory_barriers`）」在语义和存储上严格分离：
+- **对比 Meta Muse（Active Memory + Spaces）**：Muse 通过跨会话 Active Memory 保持连贯体验，并用 Spaces 将不同生活或工作主题切分为独立上下文空间。DeerMate 的「显式来源 + 单向遗忘屏障 + 避坑教训 + 可撤销整理」在透明度与可控性上更强，但目前缺少面向用户的**一等「空间（Space）」隔离模型**，用户跨多个平行项目切换时仍主要依赖项目标签与关键词匹配。
+- **对比 OpenAI Dots（黑盒跨对话记忆与范围漂移实测）**：Dots 支持从只读巡检与日常交互中自动沉淀记忆，但公开体验反馈其记忆库偏黑盒，用户难以逐条审查、修改或确认已彻底遗忘；同时公开评测指出，在连续多任务流转中若缺少显式范围重置，个人 Agent 的中等范围越界违例率会从 5 个任务后的 **8.6%** 上升到 10 个任务后的 **19.7%**。这直接印证了 DeerMate 坚持「透明可编辑条目 + 注入声明非授权 + 临时对话隔离 + 双时间轴过期清理」的工程必要性。
+- **对比 Codex Harness（自动上下文压缩）**：Codex 等长周期执行框架通过自动上下文压缩（Context Compaction）维持几十轮工具调用的连贯性。DeerMate 目前对长期个人记忆有严格治理，但在**单条超长对话/工作流内部的渐进式上下文压缩**方面仍依赖固定上游运行图，尚未将压缩摘要与情景卡统一建模。
 
-- 确定性巡检（`SweepStaleMemories`，零模型调用）在访问待清理列表或定期巡检窗口触发：过期阶段记录直接归档为 `ttl_expired`；关联工作/话题关闭标记为 `work_closed`；超过 14 天未曾召回的阶段性事实标记为 `unused_ephemeral`。
-- 读取历史与管理接口仅对 `status IN ('active', 'archived')` 且无遗忘屏障的记录读取 DeerMem 原文并核对哈希/修订版本；对话注入（`context=True`）严格只接受 `status='active' AND lifecycle_state='active'`。
-- 恢复接口明确检查 `deermate_memory_barriers`，对已触发遗忘屏障的 `fact_id` 强制返回 `409`。
+## 记忆优化演进思路（规划态）
 
-## 可控定期整理与撤销账本
+在坚持「透明可审、零静默越权、遗忘屏障不可逆」三条底线的前提下，DeerMate 记忆系统规划沿以下四个方向演进：
 
-手动与定期整理通过 `deermate_memory_consolidations`、`deermate_memory_consolidation_actions` 与 `deermate_memory_consolidation_budget` 实现硬边界控制：
+- **一、FTS5 + 可选本地语义混合召回（Hybrid Retrieval）**：当前 trigram FTS5 对字面精确匹配、代码标识符与项目标签效果稳定，但面对「换种说法回忆过去踩过的坑」或跨语言表达时召回率受限。下一阶段计划在 Go 控制面保留现有 `owner + active + 遗忘屏障` 前置硬过滤不变的前提下，为情景卡与长期记忆增加可选的轻量本地 Embedding 向量索引与 RRF 混合重排；向量索引完全派生自受管事实原文，记忆编辑、归档或触发遗忘屏障时同步原子失效，确保语义召回绝不绕过遗忘边界。
+- **二、按空间/项目分域的 Active Memory Scope**：借鉴 Meta Muse Spaces 并吸收长周期范围漂移教训，引入显式「工作空间 / 项目域（Scope）」切换与隔离机制：每个空间绑定独立的活跃记忆子集、默认项目标签、常用偏好与相关任务情景，全局只共享用户明确标注为 `global` 的称呼、时区与通用避坑教训；跨空间切换时自动重置隐式上下文，防止 A 项目的约束串入 B 项目的执行判断。
+- **三、长会话自动上下文压缩与情景沉淀联动**：借鉴 Codex Harness 的上下文压缩模式，在超长对话或长周期持续工作内引入确定性分段压缩机制：保留最近活跃轮次与最新独立验证证据原文，将早期过程折叠为带稳定消息指针与产物哈希的「工作检查点摘要」；工作结束时直接将检查点沉淀为 `deermate_work_episodes`，避免重复耗费模型重新总结整段历史，并严格防止压缩草稿反向污染个人长期记忆库。
+- **四、主动记忆健康度与真实模型评测闭环**：完善 `MEM-EP-12` 真实对话模型评测集，量化评估四大指标——跨任务关联召回准度、定期整理的幻觉丢弃率（`partial` 占比）、长周期多任务下的范围漂移率以及遗忘屏障零泄露率；所有召回与整理算法升级均以公开离线与受控实测数据作为准入依据。
 
-- **预算与零闲置短路**：每 owner 每 UTC 日最多 2 次手动整理；`consolidation_schedule` 默认关闭（`off`），设为 `daily` / `weekly` 后每自然日/周最多 1 次，且距离上次整理无新增修改也无 `stale_candidate` 时直接短路跳过，零模型调用。
-- **有界无工具执行器**：内部 Python 动作 `deermate.memory/actions/consolidate` 最多读取 25 条候选记忆（提示词与候选总上限 6,000 UTF-8 字节），输出上限 768 tokens、`max_retries=0`、禁用工具与响应 API，并通过 Pydantic 严格校验 `merge / supersede / archive_expired / extract_lesson`。等待模型期间不持有 SQLite 写锁；结果落库前再次核对 `policy_revision`、原话 `evidence` 子串、敏感词过滤及 `deermate_memory_barriers`，对无原文依据的幻觉条目单独丢弃（Run 状态记为 `partial`）。
-- **不确定语义与粒度撤销**：供应方超时或断线保留原 `operation_id` 进入 `uncertain`，重启仅核对原缓存结果而不重发模型。整批或单条 `undo` 仅回滚仍归属该批次（且未遭后续手动编辑或遗忘屏障拦截）的合并/归档记录。
+## 当前验证边界
 
-## 确定性首页与评估边界
-
-首页与管理视图读取不主动触发提取、整理模型或 Native 执行。记录某条记忆或情景卡进入了模型上下文，不代表模型一定按它回答。当前仓库已完成 Go 控制面单测/并发测试、Python 有界契约单测及合成浏览器契约校验；`MEM-EP-12` 真实对话模型下的跨任务关联准度与整理回执质量仍为独立 opt-in 待评估项。
+当前仓库已通过 Go 控制面单测与 `-race` 并发验证、Python 无状态整理契约单测、前端 4 标签记忆治理组件 DOM 测试与 143/143 五宽度双主题浏览器合同；此前工作台 v2 的云端 HTTPS/API 与浏览器检查亦有留存收据。但本地语义混合召回、空间分域、长会话自动压缩均属规划设计，`MEM-EP-12` 真实对话模型质量评估亦尚待独立开展。关联的定时整理调度与主动提醒演进见 [定时任务提醒与主动提醒演进](./proactive-scheduling.md)，研究评估方法见 [研究问题与评估方法](./evaluation.md)。
