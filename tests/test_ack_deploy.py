@@ -270,11 +270,16 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
     config = yaml.safe_load(application["data"]["config.yaml"])
     assert config["database"]["backend"] == "sqlite"
     assert config["checkpointer"]["type"] == "sqlite"
-    assert config["tools"][:3] == [
+    assert config["tools"][:4] == [
         {
             "name": "secretary_route",
             "group": "secretary",
             "use": "deermate.continuous_middleware:secretary_route",
+        },
+        {
+            "name": "manage_trigger",
+            "group": "secretary",
+            "use": "deermate.triggers_middleware:manage_trigger",
         },
         {
             "name": "web_search",
@@ -283,7 +288,7 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
         },
         {"name": "web_fetch", "group": "web", "use": "deermate.web_tools:web_fetch"},
     ]
-    assert config["tools"][3:] == (
+    assert config["tools"][4:] == (
         [
             {
                 "name": "continue_codex",
@@ -301,6 +306,11 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
         {"name": "deermate-continuous", "use": "deermate.continuous:install", "required": True},
         {"name": "deermate-briefing", "use": "deermate.briefing:install", "required": True},
         {
+            "name": "deermate-triggers",
+            "use": "deermate.triggers:install",
+            "required": True,
+        },
+        {
             "name": "deermate-memory",
             "use": "deermate.memory:install",
             "required": True,
@@ -317,5 +327,6 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
         "deermate.briefing_middleware:BriefingActionMiddleware",
         "deermate.session_middleware:CodingSessionMiddleware",
         "deermate.memory_middleware:PersonalMemoryMiddleware",
+        "deermate.triggers_middleware:TriggerMiddleware",
     ]
     assert config["models"][0]["api_key"] == "$DEERMATE_MODEL_API_KEY"
