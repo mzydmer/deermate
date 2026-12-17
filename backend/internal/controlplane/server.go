@@ -34,6 +34,7 @@ type Config struct {
 var restoreMemoryDeletionPath = regexp.MustCompile(`^/api/me/memories/[a-zA-Z0-9_-]+$`)
 var restoreAuthorizationRevocationPath = regexp.MustCompile(`^/api/agent-authorizations/[a-zA-Z0-9_-]+/revocations$`)
 var restoreTriggerPath = regexp.MustCompile(`^/api/me/triggers/[a-zA-Z0-9_-]+$`)
+var restorePolicyLeaseRevokePath = regexp.MustCompile(`^/api/me/policy/leases/[a-zA-Z0-9_-]+/revoke$`)
 var deploymentMarker = regexp.MustCompile(`^[1-9][0-9]{0,19}/[0-9a-f]{40}$`)
 
 type Server struct {
@@ -48,6 +49,7 @@ type Server struct {
 	triggerDelivery       chan struct{}
 	githubTransport       http.RoundTripper
 	continuousLanes       map[string]chan struct{}
+	policyReviewer        PolicyReviewer
 }
 type sessionKey struct{}
 
@@ -182,6 +184,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		safety := r.Method == http.MethodDelete && restoreMemoryDeletionPath.MatchString(p)
 		safety = safety || (r.Method == http.MethodPost && restoreAuthorizationRevocationPath.MatchString(p))
 		safety = safety || ((r.Method == http.MethodDelete || r.Method == http.MethodPatch) && restoreTriggerPath.MatchString(p))
+		safety = safety || (r.Method == http.MethodPost && restorePolicyLeaseRevokePath.MatchString(p))
+		safety = safety || (r.Method == http.MethodDelete && p == "/api/me/credentials/github")
 		if !read && !auth && !safety {
 			fail(w, http.StatusServiceUnavailable, "restore_quarantine", "Restored state is under operator review; new work and changes are paused")
 			return
@@ -233,6 +237,7 @@ func (s *Server) routes() {
 	s.continuousRoutes()
 	s.authorizationRoutes()
 	s.agentAdapterRoutes()
+	s.policyRoutes()
 	s.memoryRoutes()
 	s.briefingRoutes()
 	s.briefingActionRoutes()
@@ -577,7 +582,7 @@ func (s *Server) preferences(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.continuous/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.continuous:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.briefing/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.briefing:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.triggers/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.triggers:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.memory/") || r.URL.Path == "/api/memory" || strings.HasPrefix(r.URL.Path, "/api/memory/") {
+	if strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.continuous/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.continuous:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.briefing/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.briefing:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.triggers/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.triggers:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.policy/") || strings.HasPrefix(strings.TrimSpace(r.Header.Get("Idempotency-Key")), "extension:deermate.policy:") || strings.HasPrefix(r.URL.Path, "/api/plugins/deermate.memory/") || r.URL.Path == "/api/memory" || strings.HasPrefix(r.URL.Path, "/api/memory/") {
 		fail(w, 403, "personal_api_required", "Use the personal memory API")
 		return
 	}

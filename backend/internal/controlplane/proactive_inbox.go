@@ -218,6 +218,20 @@ func (s *Store) DeliverInboxItem(ctx context.Context, in InboxDeliverInput, now 
 	if strings.TrimSpace(in.Owner) == "" || strings.TrimSpace(in.Title) == "" {
 		return out, false, ErrCredentials
 	}
+	created := false
+	err := s.workTransaction(ctx, func(tx *sql.Tx) error {
+		var e error
+		out, created, e = deliverInboxItemTx(tx, in, now)
+		return e
+	})
+	return out, created, err
+}
+
+func deliverInboxItemTx(tx *sql.Tx, in InboxDeliverInput, now time.Time) (ProactiveInboxItem, bool, error) {
+	var out ProactiveInboxItem
+	if strings.TrimSpace(in.Owner) == "" || strings.TrimSpace(in.Title) == "" {
+		return out, false, ErrCredentials
+	}
 	if in.Priority == "" {
 		in.Priority = "normal"
 	}
@@ -228,87 +242,137 @@ func (s *Store) DeliverInboxItem(ctx context.Context, in InboxDeliverInput, now 
 	if dedupe == "" {
 		dedupe = in.SourceKind + ":" + in.SourceRefID + ":" + strconv.FormatInt(in.OccurredAt.Unix(), 10)
 	}
-	evBytes, _ := json.Marshal(nonNilMap(in.Evidence))
-	actBytes, _ := json.Marshal(nonNilMap(in.SuggestedAction))
-	created := false
 
-	err := s.workTransaction(ctx, func(tx *sql.Tx) error {
-		// Check dedupe first.
-		existing, err := scanInboxRow(tx.QueryRow(`SELECT id,owner,source_kind,source_ref_id,dedupe_fingerprint,priority,title,summary,evidence_json,suggested_action_json,state,snoozed_until,deliver_after,occurred_at,created_at,updated_at
-			FROM deermate_proactive_inbox WHERE owner=? AND dedupe_fingerprint=?`, in.Owner, dedupe))
-		if err == nil {
-			out = existing
-			return nil
+	// Check dedupe first.
+	existing, err := scanInboxRow(tx.QueryRow(`SELECT id,owner,source_kind,source_ref_id,dedupe_fingerprint,priority,title,summary,evidence_json,suggested_action_json,state,snoozed_until,deliver_after,occurred_at,created_at,updated_at
+		FROM deermate_proactive_inbox WHERE owner=? AND dedupe_fingerprint=?`, in.Owner, dedupe))
+	if err == nil {
+		return existing, false, nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return out, false, err
+	}
+
+	prefs, err := readNotificationPrefs(tx, in.Owner)
+	if err != nil {
+		return out, false, err
+	}
+	loc, _ := ownerLocation(tx, in.Owner)
+	inQuiet, releaseAt := quietWindow(prefs, now, loc)
+
+	evidenceCopy := map[string]any{}
+	for k, v := range nonNilMap(in.Evidence) {
+		evidenceCopy[k] = v
+	}
+
+	state := "unread"
+	deliverAfter := int64(0)
+	isUrgent := in.Priority == "urgent"
+	isApproval := in.SourceKind == "approval_request"
+
+	if isApproval {
+		// Approval requests are never deferred silently into deferred_quiet or folded by daily cap;
+		// during quiet hours they stay unread with quiet_mode_silent=true ("安静时段内只显示不打扰").
+		if inQuiet {
+			evidenceCopy["quiet_mode_silent"] = true
 		}
-		if !errors.Is(err, ErrNotFound) {
-			return err
-		}
-
-		prefs, err := readNotificationPrefs(tx, in.Owner)
-		if err != nil {
-			return err
-		}
-		loc, _ := ownerLocation(tx, in.Owner)
-		inQuiet, releaseAt := quietWindow(prefs, now, loc)
-
-		state := "unread"
-		deliverAfter := int64(0)
-		isUrgent := in.Priority == "urgent"
-
-		if in.QuietOnly {
-			// L0 quiet digest: recorded as read so it never bumps unread attention count.
-			state = "read"
-		} else if inQuiet && (!isUrgent || !prefs.AllowUrgentDuringQuiet) {
-			state = "deferred_quiet"
-			deliverAfter = releaseAt
-		} else if !isUrgent {
-			// Count today's delivered non-quiet items in user's local day.
-			local := now.In(loc)
-			dayStart := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc).Unix()
-			var deliveredToday int
-			if e := tx.QueryRow(`SELECT count(*) FROM deermate_proactive_inbox
-				WHERE owner=? AND created_at>=? AND state IN ('unread','read','done','snoozed')`, in.Owner, dayStart).Scan(&deliveredToday); e == nil {
-				if prefs.DailyProactiveCap > 0 && deliveredToday >= prefs.DailyProactiveCap {
-					// Cap reached: fold quietly into read digest instead of noisy unread badge.
-					state = "read"
-				}
+	} else if in.QuietOnly {
+		// L0 quiet digest: recorded as read so it never bumps unread attention count.
+		state = "read"
+	} else if inQuiet && (!isUrgent || !prefs.AllowUrgentDuringQuiet) {
+		state = "deferred_quiet"
+		deliverAfter = releaseAt
+	} else if !isUrgent {
+		// Count today's delivered non-quiet items in user's local day.
+		local := now.In(loc)
+		dayStart := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc).Unix()
+		var deliveredToday int
+		if e := tx.QueryRow(`SELECT count(*) FROM deermate_proactive_inbox
+			WHERE owner=? AND created_at>=? AND state IN ('unread','read','done','snoozed')`, in.Owner, dayStart).Scan(&deliveredToday); e == nil {
+			if prefs.DailyProactiveCap > 0 && deliveredToday >= prefs.DailyProactiveCap {
+				// Cap reached: fold quietly into read digest instead of noisy unread badge.
+				state = "read"
 			}
 		}
+	}
 
-		nowUnix := now.Unix()
-		id := "inb_" + strings.ReplaceAll(uuid(), "-", "")[:24]
-		_, err = tx.Exec(`INSERT INTO deermate_proactive_inbox
-			(id,owner,source_kind,source_ref_id,dedupe_fingerprint,priority,title,summary,evidence_json,suggested_action_json,state,snoozed_until,deliver_after,occurred_at,created_at,updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, in.Owner, in.SourceKind, in.SourceRefID, dedupe, in.Priority,
-			safeInboxText(in.Title, 160), safeInboxText(in.Summary, 600),
-			string(evBytes), string(actBytes), state, 0, deliverAfter,
-			in.OccurredAt.Unix(), nowUnix, nowUnix,
-		)
-		if err != nil {
+	evBytes, _ := json.Marshal(evidenceCopy)
+	actBytes, _ := json.Marshal(nonNilMap(in.SuggestedAction))
+
+	nowUnix := now.Unix()
+	id := "inb_" + strings.ReplaceAll(uuid(), "-", "")[:24]
+	_, err = tx.Exec(`INSERT INTO deermate_proactive_inbox
+		(id,owner,source_kind,source_ref_id,dedupe_fingerprint,priority,title,summary,evidence_json,suggested_action_json,state,snoozed_until,deliver_after,occurred_at,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		id, in.Owner, in.SourceKind, in.SourceRefID, dedupe, in.Priority,
+		safeInboxText(in.Title, 160), safeInboxText(in.Summary, 600),
+		string(evBytes), string(actBytes), state, 0, deliverAfter,
+		in.OccurredAt.Unix(), nowUnix, nowUnix,
+	)
+	if err != nil {
+		return out, false, err
+	}
+	out = ProactiveInboxItem{
+		ID:              id,
+		Owner:           in.Owner,
+		SourceKind:      in.SourceKind,
+		SourceRefID:     in.SourceRefID,
+		DedupeKey:       dedupe,
+		Priority:        in.Priority,
+		Title:           safeInboxText(in.Title, 160),
+		Summary:         safeInboxText(in.Summary, 600),
+		Evidence:        evidenceCopy,
+		SuggestedAction: nonNilMap(in.SuggestedAction),
+		State:           state,
+		DeliverAfter:    deliverAfter,
+		OccurredAt:      in.OccurredAt.Unix(),
+		CreatedAt:       nowUnix,
+		UpdatedAt:       nowUnix,
+	}
+	return out, true, nil
+}
+
+func settleApprovalInboxTx(tx *sql.Tx, owner, operationID, decisionState string, nowUnix int64) error {
+	type pendingRow struct {
+		id  string
+		raw string
+	}
+	rows, err := tx.Query(
+		`SELECT id, evidence_json FROM deermate_proactive_inbox
+		 WHERE owner=? AND source_kind='approval_request' AND source_ref_id=?`,
+		owner, operationID,
+	)
+	if err != nil {
+		return err
+	}
+	items := []pendingRow{}
+	for rows.Next() {
+		var r pendingRow
+		if scanErr := rows.Scan(&r.id, &r.raw); scanErr != nil {
+			rows.Close()
+			return scanErr
+		}
+		items = append(items, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	for _, item := range items {
+		ev := map[string]any{}
+		_ = json.Unmarshal([]byte(item.raw), &ev)
+		ev["decision_state"] = decisionState
+		evBytes, _ := json.Marshal(ev)
+		if _, err := tx.Exec(
+			`UPDATE deermate_proactive_inbox SET state='done', deliver_after=0, evidence_json=?, updated_at=? WHERE owner=? AND id=?`,
+			string(evBytes), nowUnix, owner, item.id,
+		); err != nil {
 			return err
 		}
-		created = true
-		out = ProactiveInboxItem{
-			ID:              id,
-			Owner:           in.Owner,
-			SourceKind:      in.SourceKind,
-			SourceRefID:     in.SourceRefID,
-			DedupeKey:       dedupe,
-			Priority:        in.Priority,
-			Title:           safeInboxText(in.Title, 160),
-			Summary:         safeInboxText(in.Summary, 600),
-			Evidence:        nonNilMap(in.Evidence),
-			SuggestedAction: nonNilMap(in.SuggestedAction),
-			State:           state,
-			DeliverAfter:    deliverAfter,
-			OccurredAt:      in.OccurredAt.Unix(),
-			CreatedAt:       nowUnix,
-			UpdatedAt:       nowUnix,
-		}
-		return nil
-	})
-	return out, created, err
+	}
+	return nil
 }
 
 // ReleaseDueInboxItems promotes deferred_quiet and expired snoozed items back to unread.
@@ -389,7 +453,8 @@ func (s *Store) InboxSummaryForOwner(owner string, now time.Time) (InboxSummary,
 	rows, err := s.DB.Query(`SELECT id,owner,source_kind,source_ref_id,dedupe_fingerprint,priority,title,summary,evidence_json,suggested_action_json,state,snoozed_until,deliver_after,occurred_at,created_at,updated_at
 		FROM deermate_proactive_inbox
 		WHERE owner=? AND state IN ('unread','read')
-		ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
+		ORDER BY CASE WHEN source_kind='approval_request' THEN 0 ELSE 1 END,
+		         CASE priority WHEN 'urgent' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
 		         CASE state WHEN 'unread' THEN 0 ELSE 1 END,
 		         occurred_at DESC
 		LIMIT 5`, owner)
@@ -451,7 +516,8 @@ func (s *Server) inboxList(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := s.Store.DB.Query(`SELECT id,owner,source_kind,source_ref_id,dedupe_fingerprint,priority,title,summary,evidence_json,suggested_action_json,state,snoozed_until,deliver_after,occurred_at,created_at,updated_at
 		FROM deermate_proactive_inbox WHERE owner=? AND `+where+`
-		ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, occurred_at DESC, id DESC LIMIT ?`, owner, limit)
+		ORDER BY CASE WHEN source_kind='approval_request' THEN 0 ELSE 1 END,
+		         CASE priority WHEN 'urgent' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, occurred_at DESC, id DESC LIMIT ?`, owner, limit)
 	if err != nil {
 		storeError(w, err)
 		return

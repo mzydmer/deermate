@@ -87,6 +87,11 @@ def runtime_config(worker_enabled: bool = False) -> dict:
                 "use": "deermate.tooling:install",
                 "required": True,
             },
+            {
+                "name": "deermate-policy",
+                "use": "deermate.policy_review:install",
+                "required": True,
+            },
         ],
     }
 

@@ -330,6 +330,11 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
             "use": "deermate.tooling:install",
             "required": True,
         },
+        {
+            "name": "deermate-policy",
+            "use": "deermate.policy_review:install",
+            "required": True,
+        },
     ]
     assert config["extensions"]["middlewares"] == [
         "deermate.observability_middleware:TelemetryMiddleware",
