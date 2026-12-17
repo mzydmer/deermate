@@ -9,7 +9,7 @@ export type TriggerState =
   | "expired"
   | "error";
 export type MisfirePolicy = "skip" | "catch_up_once";
-export type AutonomyLevel = "L0" | "L1";
+export type AutonomyLevel = "L0" | "L1" | "L2";
 
 export type TriggerRecord = {
   id: string;
@@ -90,7 +90,9 @@ export type ProactiveInboxItem = {
     | "trigger_run"
     | "task_attention"
     | "verification_result"
-    | "source_change";
+    | "source_change"
+    | "approval_request"
+    | "lease_expiring";
   source_ref_id: string;
   priority: "urgent" | "normal" | "low";
   title: string;

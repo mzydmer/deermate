@@ -4,9 +4,11 @@ import {
   BotIcon,
   BellIcon,
   CableIcon,
+  CpuIcon,
   InfoIcon,
   BrainIcon,
   PaletteIcon,
+  ShieldCheckIcon,
   UserCogIcon,
   UsersRoundIcon,
   UserIcon,
@@ -91,10 +93,26 @@ const AboutSettingsPage = dynamic(
     import("./about-settings-page").then((module) => module.AboutSettingsPage),
   { loading: SettingsPageLoading },
 );
+const ExecutionAgentsPage = dynamic(
+  () =>
+    import("@/components/deermate/agents/execution-agents-page").then(
+      (module) => module.ExecutionAgentsPage,
+    ),
+  { loading: SettingsPageLoading },
+);
+const OutboundRulesPage = dynamic(
+  () =>
+    import("@/components/deermate/policy/outbound-rules-page").then(
+      (module) => module.OutboundRulesPage,
+    ),
+  { loading: SettingsPageLoading },
+);
 
 export type SettingsSection =
   | "models"
   | "users"
+  | "agents"
+  | "policy"
   | "account"
   | "appearance"
   | "channels"
@@ -164,19 +182,33 @@ export function SettingsDialog(props: SettingsDialogProps) {
       },
       { id: "about", label: t.settings.sections.about, icon: InfoIcon },
     ];
-    // User management is meaningless (and confusing) for non-admins, so the
-    // entry point itself is hidden; the page still guards independently in
-    // case a stale dialog store ever activates the section.
+    // User management, execution agents, and outbound policy rules are
+    // admin-only, matching Go control-plane RBAC.
     if (isAdmin) {
-      items.splice(1, 0, {
-        id: "users",
-        label: t.settings.sections.users,
-        icon: UserCogIcon,
-      });
+      items.splice(
+        1,
+        0,
+        {
+          id: "users",
+          label: t.settings.sections.users,
+          icon: UserCogIcon,
+        },
+        {
+          id: "agents",
+          label: dmCopy(zh, "settings.sections.agents"),
+          icon: CpuIcon,
+        },
+        {
+          id: "policy",
+          label: dmCopy(zh, "settings.sections.policy"),
+          icon: ShieldCheckIcon,
+        },
+      );
     }
     return items;
   }, [
     isAdmin,
+    zh,
     t.settings.sections.models,
     t.settings.sections.users,
     t.settings.sections.account,
@@ -273,6 +305,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
                   </>
                 )}
                 {activeId === "users" && <UserSettingsPage />}
+                {activeId === "agents" && <ExecutionAgentsPage />}
+                {activeId === "policy" && <OutboundRulesPage />}
                 {activeId === "account" && <AccountSettingsPage />}
                 {activeId === "appearance" && <AppearanceSettingsPage />}
                 {activeId === "memory" && <MemorySettingsPage />}

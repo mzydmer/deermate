@@ -246,3 +246,48 @@ def test_trigger_context_isolation_blocks_assessor_external_and_temporary(tmp_pa
         )
         is False
     )
+
+
+def test_manage_trigger_in_store_supports_l2_and_blocks_l3(tmp_path, monkeypatch):
+    import pytest
+
+    db_path = _seed_db(tmp_path)
+    monkeypatch.setattr(briefing, "database", lambda: db_path)
+
+    res = triggers.manage_trigger_in_store(
+        "alice",
+        "create",
+        {
+            "title": "L2 预备草稿",
+            "kind": "reminder_only",
+            "schedule_type": "cron",
+            "cron_expression": "0 9 * * *",
+            "autonomy_level": "L2",
+        },
+        now_ts=1_700_000_000,
+    )
+    assert res["ok"] is True
+    assert res["deermate_trigger_card"]["autonomy_level"] == "L2"
+
+    tid = res["deermate_trigger_card"]["trigger_id"]
+    upd = triggers.manage_trigger_in_store(
+        "alice",
+        "update",
+        {"trigger_id": tid, "autonomy_level": "L0"},
+        now_ts=1_700_000_010,
+    )
+    assert upd["deermate_trigger_card"]["autonomy_level"] == "L0"
+
+    with pytest.raises(ValueError, match="L0, L1, or L2"):
+        triggers.manage_trigger_in_store(
+            "alice",
+            "create",
+            {
+                "title": "L3 被拒",
+                "kind": "reminder_only",
+                "schedule_type": "cron",
+                "cron_expression": "0 9 * * *",
+                "autonomy_level": "L3",
+            },
+            now_ts=1_700_000_020,
+        )

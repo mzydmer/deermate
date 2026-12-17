@@ -376,3 +376,63 @@ func jsonInt(v int64) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestTriggersP2AutonomyLevelL2(t *testing.T) {
+	s := testStore(t)
+	owner := account(t, s, "owner-l2@example.com", "admin")
+	srv := testServerWithMockModels(t, s, nil)
+	b := session(t, s, owner)
+	h := map[string]string{"X-Expected-User-Id": owner.ID}
+
+	// L3 must still be rejected in P2 UI/API
+	bad := request(srv, b, "POST", "/api/me/triggers", `{
+		"title":"不允许L3",
+		"kind":"reminder_only",
+		"schedule_type":"cron",
+		"cron_expr":"0 9 * * *",
+		"autonomy_level":"L3"
+	}`, h)
+	requireStatus(t, bad, 422)
+
+	// L2 trigger creation and run-now must succeed and mark draft_ready_for_approval
+	created := request(srv, b, "POST", "/api/me/triggers", `{
+		"title":"L2 待批草稿",
+		"kind":"reminder_only",
+		"schedule_type":"cron",
+		"cron_expr":"0 9 * * *",
+		"autonomy_level":"L2"
+	}`, h)
+	requireStatus(t, created, 201)
+	var body struct {
+		Trigger Trigger `json:"trigger"`
+	}
+	_ = json.Unmarshal(created.Body.Bytes(), &body)
+	if body.Trigger.AutonomyLevel != "L2" {
+		t.Fatalf("expected L2 autonomy_level, got %q", body.Trigger.AutonomyLevel)
+	}
+
+	// Patch L1 -> L2 validation works
+	patched := request(srv, b, "PATCH", "/api/me/triggers/"+body.Trigger.ID, `{"autonomy_level":"L1","expected_revision":`+jsonInt(body.Trigger.Revision)+`}`, h)
+	requireStatus(t, patched, 200)
+	_ = json.Unmarshal(patched.Body.Bytes(), &body)
+	patchedL2 := request(srv, b, "PATCH", "/api/me/triggers/"+body.Trigger.ID, `{"autonomy_level":"L2","expected_revision":`+jsonInt(body.Trigger.Revision)+`}`, h)
+	requireStatus(t, patchedL2, 200)
+
+	runNow := request(srv, b, "POST", "/api/me/triggers/"+body.Trigger.ID+"/run-now", `{}`, h)
+	requireStatus(t, runNow, 200)
+
+	inboxRes := request(srv, b, "GET", "/api/me/inbox?tab=actionable&limit=10", "", h)
+	requireStatus(t, inboxRes, 200)
+	var inboxBody struct {
+		Items []struct {
+			Evidence map[string]any `json:"evidence"`
+		} `json:"items"`
+	}
+	_ = json.Unmarshal(inboxRes.Body.Bytes(), &inboxBody)
+	if len(inboxBody.Items) == 0 {
+		t.Fatal("expected inbox item from L2 run-now")
+	}
+	if inboxBody.Items[0].Evidence["autonomy_level"] != "L2" || inboxBody.Items[0].Evidence["draft_ready_for_approval"] != true {
+		t.Fatalf("expected L2 draft_ready_for_approval evidence, got %+v", inboxBody.Items[0].Evidence)
+	}
+}

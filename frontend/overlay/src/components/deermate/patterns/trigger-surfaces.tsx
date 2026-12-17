@@ -581,6 +581,7 @@ export function TriggerFormDialog({
                   onChange={(e) => setAutonomy(e.target.value as AutonomyLevel)}
                 >
                   <option value="L1">{dmCopy(zh, "triggers.form.autonomyL1")}</option>
+                  <option value="L2">{dmCopy(zh, "triggers.form.autonomyL2")}</option>
                   <option value="L0">{dmCopy(zh, "triggers.form.autonomyL0")}</option>
                 </Select>
               </Field>

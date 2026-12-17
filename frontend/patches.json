@@ -231,7 +231,7 @@
     "replace": [
       [
         "import { type PromptInputMessage } from \"@/components/ai-elements/prompt-input\";",
-        "import { type PromptInputMessage } from \"@/components/ai-elements/prompt-input\";\nimport { HeaderActions } from \"@/components/deermate/patterns/shell\";\nimport { Text } from \"@/components/deermate/ui\";"
+        "import { type PromptInputMessage } from \"@/components/ai-elements/prompt-input\";\nimport { ChatComposerExecutorControl, ChatThreadGovernanceStrip } from \"@/components/deermate/chat-agent-bridge\";\nimport { HeaderActions } from \"@/components/deermate/patterns/shell\";\nimport { Text } from \"@/components/deermate/ui\";"
       ],
       [
         "className=\"relative flex size-full min-h-0 justify-between\"",
@@ -288,6 +288,14 @@
       [
         "                <ThreadTitle\n",
         "                {isNewThread && <Text tone=\"ink\">{t.pages.chats}</Text>}\n                <ThreadTitle\n"
+      ],
+      [
+        "                  {mountedRef.current ? (",
+        "                  <ChatThreadGovernanceStrip threadId={threadId} zh={locale === \"zh-CN\"} />\n                  {mountedRef.current ? ("
+      ],
+      [
+        "                      knowledgeScopeControl={\n                        selectorVisible && knowledgeScope ? (\n                          <KnowledgeScopeSelector\n                            agentName=\"lead_agent\"\n                            disabled={thread.isLoading || isUploading}\n                            selection={knowledgeScope}\n                            onChange={setKnowledgeScope}\n                          />\n                        ) : undefined\n                      }",
+        "                      knowledgeScopeControl={\n                        <div className=\"flex items-center gap-1.5\">\n                          {selectorVisible && knowledgeScope ? (\n                            <KnowledgeScopeSelector\n                              agentName=\"lead_agent\"\n                              disabled={thread.isLoading || isUploading}\n                              selection={knowledgeScope}\n                              onChange={setKnowledgeScope}\n                            />\n                          ) : null}\n                          <ChatComposerExecutorControl\n                            threadId={threadId}\n                            zh={locale === \"zh-CN\"}\n                            disabled={thread.isLoading || isUploading}\n                          />\n                        </div>\n                      }"
       ]
     ]
   },

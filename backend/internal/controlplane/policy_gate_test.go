@@ -788,3 +788,53 @@ func TestPolicyGateDailyLimitAndAutonomyLevels(t *testing.T) {
 		t.Fatalf("expected second PR blocked by daily limit, got %+v", secondPR)
 	}
 }
+
+func TestPolicyGateWorkFilterAndQuarantinedMetadata(t *testing.T) {
+	_, srv, owner, b, headers := setupPolicyFixture(t, nil)
+	requireStatus(t, request(srv, b, "PATCH", "/api/me/policy/settings",
+		`{"allowed_repositories":["mzydmer/deermate"]}`, headers), 200)
+
+	_, _, err := srv.submitOutboundIntent(context.Background(), owner.ID, submitPolicyIntentRequest{
+		ThreadID: "thr-w1",
+		WorkID:   "work-alpha",
+		Intent:   OutboundIntent{ActionKind: "vcs.comment", Repository: "mzydmer/deermate", IssueNumber: 1, Body: "alpha"},
+	}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = srv.submitOutboundIntent(context.Background(), owner.ID, submitPolicyIntentRequest{
+		ThreadID: "thr-w2",
+		WorkID:   "work-beta",
+		Intent:   OutboundIntent{ActionKind: "vcs.comment", Repository: "mzydmer/deermate", IssueNumber: 2, Body: "beta"},
+	}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := request(srv, b, "GET", "/api/me/policy/decisions?work_id=work-alpha", "", headers)
+	requireStatus(t, res, 200)
+	var body struct {
+		Decisions []PolicyDecision `json:"decisions"`
+	}
+	_ = json.Unmarshal(res.Body.Bytes(), &body)
+	if len(body.Decisions) != 1 || body.Decisions[0].WorkID != "work-alpha" {
+		t.Fatalf("expected 1 work-alpha decision, got %+v", body.Decisions)
+	}
+
+	srv.cfg.RestoreQuarantine = true
+	setRes := request(srv, b, "GET", "/api/me/policy/settings", "", headers)
+	requireStatus(t, setRes, 200)
+	var setBody map[string]any
+	_ = json.Unmarshal(setRes.Body.Bytes(), &setBody)
+	if setBody["quarantined"] != true || setBody["l3_ui_hidden"] != true {
+		t.Fatalf("expected quarantined=true and l3_ui_hidden=true, got %+v", setBody)
+	}
+
+	adRes := request(srv, b, "GET", "/api/agent-adapters", "", headers)
+	requireStatus(t, adRes, 200)
+	var adBody map[string]any
+	_ = json.Unmarshal(adRes.Body.Bytes(), &adBody)
+	if adBody["quarantined"] != true {
+		t.Fatalf("expected agent-adapters quarantined=true, got %+v", adBody)
+	}
+}

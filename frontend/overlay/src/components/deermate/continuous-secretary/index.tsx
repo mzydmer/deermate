@@ -20,6 +20,8 @@ import {
   Textarea,
 } from "@/components/deermate/ui";
 
+import { adapterDisplayLabel } from "../agents/model";
+
 import { AutomationSettings } from "./AutomationSettings";
 import { useSecretaryController } from "./controller";
 import { str } from "./model";
@@ -353,7 +355,13 @@ export function ContinuousSecretary({
                     </Text>
                   )}
                   <Text as="p" size="caption" className="">
-                    Codex · {str(v, "project")} ·{" "}
+                    {adapterDisplayLabel(
+                      str(v, "adapter_display_name") ||
+                        str(v, "adapter") ||
+                        str(v, "executor") ||
+                        "codex",
+                    )}{" "}
+                    · {str(v, "project")} ·{" "}
                     {str(v, "incarnation") ? (
                       <Link href={`/workspace/chats/${str(v, "thread_id")}`}>
                         {dmCopy(

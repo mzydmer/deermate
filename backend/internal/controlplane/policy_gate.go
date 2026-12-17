@@ -1269,6 +1269,7 @@ func (s *Server) policySettingsGet(w http.ResponseWriter, r *http.Request) {
 		"l3_ui_hidden":                 true,
 		"github_credential_configured": tokErr == nil,
 		"github_credential_source":     tokSource,
+		"quarantined":                  s.cfg.RestoreQuarantine,
 	})
 }
 
@@ -1607,6 +1608,7 @@ func (s *Server) policyDecisionsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	threadFilter := strings.TrimSpace(r.URL.Query().Get("thread_id"))
+	workFilter := strings.TrimSpace(r.URL.Query().Get("work_id"))
 	limit := 30
 	if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
 		n, err := strconv.Atoi(rawLimit)
@@ -1626,6 +1628,10 @@ func (s *Server) policyDecisionsList(w http.ResponseWriter, r *http.Request) {
 	if threadFilter != "" {
 		query += " AND thread_id=?"
 		args = append(args, threadFilter)
+	}
+	if workFilter != "" {
+		query += " AND work_id=?"
+		args = append(args, workFilter)
 	}
 	query += " ORDER BY created DESC, rowid DESC LIMIT ?"
 	args = append(args, limit)

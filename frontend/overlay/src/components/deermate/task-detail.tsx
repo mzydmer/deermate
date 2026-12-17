@@ -1,9 +1,12 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import * as React from "react";
 
 import { dmCopy } from "@/components/deermate/i18n/copy";
+import { policyAPI, type PolicyDecision } from "@/components/deermate/policy/model";
 import {
   Button,
   Disclosure,
@@ -15,10 +18,12 @@ import {
   StatusBadge,
   Text,
 } from "@/components/deermate/ui";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { useBackgroundTask } from "@/core/background-tasks";
 import { useI18n } from "@/core/i18n/hooks";
 
 import { Inspector } from "./patterns/inspector";
+import { WorkOutboundListSurface } from "./patterns/work-outbound-surfaces";
 
 export type DeskTask = {
   threadId: string;
@@ -46,10 +51,85 @@ export function TaskDetail({
   onClose: () => void;
   restoreFocus: () => void;
 }) {
+  const { user } = useAuth();
   const { locale } = useI18n();
   const zh = locale === "zh-CN";
+  const owner = user?.id ?? "";
+  const isAdmin = user?.system_role === "admin";
+  const qc = useQueryClient();
+  const [outboundError, setOutboundError] = React.useState("");
+
   const detail = useBackgroundTask(task?.threadId ?? "", task?.task_id ?? "", {
     enabled: !!task,
+  });
+
+  const outboundQuery = useQuery({
+    queryKey: [
+      "deermate",
+      "policy-decisions",
+      owner,
+      "work",
+      task?.task_id ?? "",
+      task?.threadId ?? "",
+    ],
+    queryFn: async () => {
+      if (!task) return { decisions: [] as PolicyDecision[] };
+      const byWork = await policyAPI.listDecisions(owner, {
+        work_id: task.task_id,
+        limit: 20,
+      });
+      if (byWork.decisions.length > 0 || !task.threadId) return byWork;
+      return policyAPI.listDecisions(owner, {
+        thread_id: task.threadId,
+        limit: 20,
+      });
+    },
+    enabled: Boolean(task && owner && isAdmin),
+    staleTime: 15_000,
+    retry: false,
+  });
+
+  const decideMutation = useMutation({
+    mutationFn: ({
+      decision,
+      action,
+      leaseOnly,
+    }: {
+      decision: PolicyDecision;
+      action: "approve" | "deny";
+      leaseOnly?: boolean;
+    }) =>
+      policyAPI.decide(owner, decision.operation_id, {
+        action,
+        expected_revision: decision.revision,
+        issue_lease_only: leaseOnly,
+      }),
+    onMutate: () => setOutboundError(""),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
+      void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
+    },
+    onError: () => setOutboundError(dmCopy(zh, "approval.actionError")),
+  });
+
+  const resolveMutation = useMutation({
+    mutationFn: ({
+      decision,
+      action,
+    }: {
+      decision: PolicyDecision;
+      action: "mark_done" | "mark_denied";
+    }) =>
+      policyAPI.resolve(owner, decision.operation_id, {
+        action,
+        expected_revision: decision.revision,
+      }),
+    onMutate: () => setOutboundError(""),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
+      void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
+    },
+    onError: () => setOutboundError(dmCopy(zh, "approval.actionError")),
   });
   const json =
     detail.data?.result == null
@@ -186,6 +266,32 @@ export function TaskDetail({
                 </pre>
               </ScrollArea>
             </Disclosure>
+            {isAdmin && (
+              <WorkOutboundListSurface
+                zh={zh}
+                decisions={outboundQuery.data?.decisions ?? []}
+                loading={outboundQuery.isLoading}
+                error={
+                  outboundQuery.isError ? dmCopy(zh, "work.outbound.error") : ""
+                }
+                busyId={
+                  decideMutation.isPending
+                    ? (decideMutation.variables?.decision.operation_id ?? null)
+                    : resolveMutation.isPending
+                      ? (resolveMutation.variables?.decision.operation_id ??
+                        null)
+                      : null
+                }
+                actionError={outboundError}
+                onRetry={() => void outboundQuery.refetch()}
+                onDecide={(decision, action, leaseOnly) =>
+                  decideMutation.mutate({ decision, action, leaseOnly })
+                }
+                onResolve={(decision, action) =>
+                  resolveMutation.mutate({ decision, action })
+                }
+              />
+            )}
             <Button asChild variant="primary">
               <Link href={`/workspace/chats/${task?.threadId}`}>
                 {dmCopy(zh, "task-detail.open.conversation.b0163e")}

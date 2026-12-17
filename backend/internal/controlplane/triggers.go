@@ -37,7 +37,7 @@ type Trigger struct {
 	EndAt             int64   `json:"end_at"`
 	MisfirePolicy     string  `json:"misfire_policy"` // skip | catch_up_once
 	SkipIfRunning     bool    `json:"skip_if_running"`
-	AutonomyLevel     string  `json:"autonomy_level"` // L0 | L1
+	AutonomyLevel     string  `json:"autonomy_level"` // L0 | L1 | L2
 	Origin            string  `json:"origin"`         // user_ui | router_tool
 	TargetThreadID    string  `json:"target_thread_id,omitempty"`
 	TargetIncarnation string  `json:"-"`
@@ -405,8 +405,8 @@ func (s *Server) triggersCreate(w http.ResponseWriter, r *http.Request) {
 	if body.AutonomyLevel == "" {
 		body.AutonomyLevel = "L1"
 	}
-	if body.AutonomyLevel != "L0" && body.AutonomyLevel != "L1" {
-		fail(w, 422, "invalid_input", "autonomy_level must be L0 or L1 in P1")
+	if body.AutonomyLevel != "L0" && body.AutonomyLevel != "L1" && body.AutonomyLevel != "L2" {
+		fail(w, 422, "invalid_input", "autonomy_level must be L0, L1, or L2 in P2")
 		return
 	}
 	skipIfRunning := true
@@ -680,7 +680,7 @@ func (s *Server) triggersPatch(w http.ResponseWriter, r *http.Request) {
 			cur.SkipIfRunning = *body.SkipIfRunning
 		}
 		if body.AutonomyLevel != nil {
-			if *body.AutonomyLevel != "L0" && *body.AutonomyLevel != "L1" {
+			if *body.AutonomyLevel != "L0" && *body.AutonomyLevel != "L1" && *body.AutonomyLevel != "L2" {
 				return fmt.Errorf("%w: invalid autonomy_level", ErrCredentials)
 			}
 			cur.AutonomyLevel = *body.AutonomyLevel
@@ -1035,10 +1035,12 @@ func (s *Server) executeTriggerRun(ctx context.Context, trig Trigger, run Trigge
 			Title:       trig.Title,
 			Summary:     summary,
 			Evidence: map[string]any{
-				"trigger_id":     trig.ID,
-				"scheduled_slot": run.ScheduledSlot,
-				"kind":           trig.Kind,
-				"model_invoked":  false,
+				"trigger_id":               trig.ID,
+				"scheduled_slot":           run.ScheduledSlot,
+				"kind":                     trig.Kind,
+				"autonomy_level":           trig.AutonomyLevel,
+				"draft_ready_for_approval": trig.AutonomyLevel == "L2",
+				"model_invoked":            false,
 			},
 			SuggestedAction: map[string]any{
 				"trigger_id": trig.ID,
@@ -1096,6 +1098,7 @@ func (s *Server) executeTriggerRun(ctx context.Context, trig Trigger, run Trigge
 		"prompt":           trig.Prompt,
 		"model":            modelName,
 		"timezone":         trig.Timezone,
+		"autonomy_level":   trig.AutonomyLevel,
 		"target_thread_id": trig.TargetThreadID,
 	})
 	raw, callErr := s.engine.query(reqCtx, syntheticReq, "POST", "/api/plugins/deermate.triggers/actions/execute", payload)
@@ -1134,13 +1137,15 @@ func (s *Server) executeTriggerRun(ctx context.Context, trig Trigger, run Trigge
 		Title:       trig.Title,
 		Summary:     summary,
 		Evidence: map[string]any{
-			"trigger_id":     trig.ID,
-			"scheduled_slot": run.ScheduledSlot,
-			"kind":           trig.Kind,
-			"thread_id":      result.ThreadID,
-			"runtime_run_id": result.RunID,
-			"model":          result.Model,
-			"model_invoked":  true,
+			"trigger_id":               trig.ID,
+			"scheduled_slot":           run.ScheduledSlot,
+			"kind":                     trig.Kind,
+			"autonomy_level":           trig.AutonomyLevel,
+			"draft_ready_for_approval": trig.AutonomyLevel == "L2",
+			"thread_id":                result.ThreadID,
+			"runtime_run_id":           result.RunID,
+			"model":                    result.Model,
+			"model_invoked":            true,
 		},
 		SuggestedAction: map[string]any{
 			"trigger_id": trig.ID,

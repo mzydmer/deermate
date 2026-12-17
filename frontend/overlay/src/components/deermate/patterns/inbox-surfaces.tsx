@@ -12,6 +12,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { dmCopy, dmFormat, type CopyKey } from "../i18n/copy";
+import type { PolicyDecision } from "../policy/model";
 import { type ProactiveInboxItem } from "../triggers/model";
 import { formatRelativeFire } from "../triggers/schedule";
 import {
@@ -33,12 +34,16 @@ import {
   Text,
 } from "../ui";
 
+import { ApprovalCard, ApprovalDetailDialog } from "./approval-card";
+
 const SOURCE_LABELS: Record<ProactiveInboxItem["source_kind"], CopyKey> = {
   trigger_reminder: "inbox.source.trigger_reminder",
   trigger_run: "inbox.source.trigger_run",
   task_attention: "inbox.source.task_attention",
   verification_result: "inbox.source.verification_result",
   source_change: "inbox.source.source_change",
+  approval_request: "inbox.source.approval_request",
+  lease_expiring: "inbox.source.lease_expiring",
 };
 
 type InboxAction = "read" | "done" | "dismiss" | "snooze_2h" | "snooze_tomorrow";
@@ -125,6 +130,9 @@ function InboxCard({
               {dmCopy(zh, "inbox.priority.urgent")}
             </Badge>
           )}
+          {item.evidence?.draft_ready_for_approval === true && (
+            <Badge variant="info">{dmCopy(zh, "triggers.run.draftReady")}</Badge>
+          )}
         </span>
         <span className="shrink-0 tabular-nums">
           {formatRelativeFire(item.occurred_at, timezone, zh)}
@@ -182,6 +190,10 @@ export function InboxDrawer({
   tab,
   onTabChange,
   items,
+  pendingDecisions = [],
+  quarantined = false,
+  decisionBusyId = null,
+  decisionError = "",
   unreadCount,
   deferredQuietCount,
   quietModeActive,
@@ -192,6 +204,8 @@ export function InboxDrawer({
   onRetry,
   onMarkAllRead,
   onItemAction,
+  onDecideApproval,
+  onResolveApproval,
 }: {
   zh: boolean;
   open: boolean;
@@ -199,6 +213,10 @@ export function InboxDrawer({
   tab: InboxTab;
   onTabChange: (t: InboxTab) => void;
   items: ProactiveInboxItem[];
+  pendingDecisions?: PolicyDecision[];
+  quarantined?: boolean;
+  decisionBusyId?: string | null;
+  decisionError?: string;
   unreadCount: number;
   deferredQuietCount: number;
   quietModeActive: boolean;
@@ -209,7 +227,41 @@ export function InboxDrawer({
   onRetry: () => void;
   onMarkAllRead: () => void;
   onItemAction: (id: string, action: InboxAction) => void;
+  onDecideApproval?: (
+    decision: PolicyDecision,
+    action: "approve" | "deny",
+    issueLeaseOnly?: boolean,
+  ) => void;
+  onResolveApproval?: (
+    decision: PolicyDecision,
+    action: "mark_done" | "mark_denied",
+  ) => void;
 }) {
+  const [inspectTarget, setInspectTarget] =
+    React.useState<PolicyDecision | null>(null);
+
+  const pendingVisible = React.useMemo(
+    () => (tab === "actionable" ? pendingDecisions : []),
+    [pendingDecisions, tab],
+  );
+  const approvalOpIds = React.useMemo(
+    () => new Set(pendingVisible.map((d) => d.operation_id)),
+    [pendingVisible],
+  );
+  const visibleItems = React.useMemo(
+    () =>
+      tab === "actionable"
+        ? items.filter(
+            (item) =>
+              !(
+                item.source_kind === "approval_request" &&
+                approvalOpIds.has(item.source_ref_id)
+              ),
+          )
+        : items,
+    [approvalOpIds, items, tab],
+  );
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -250,12 +302,14 @@ export function InboxDrawer({
           </ErrorBanner>
         )}
 
+        {decisionError && <ErrorBanner role="alert">{decisionError}</ErrorBanner>}
+
         {loading ? (
           <div className="grid gap-3">
             <Skeleton className="h-28 w-full" />
             <Skeleton className="h-28 w-full" />
           </div>
-        ) : items.length === 0 ? (
+        ) : pendingVisible.length === 0 && visibleItems.length === 0 ? (
           !error && (
             <div className="grid gap-2 rounded-ds-lg border border-dashed border-hairline p-5 text-center">
               <Text as="p" size="sm" tone="ink" className="font-medium">
@@ -274,18 +328,54 @@ export function InboxDrawer({
             </div>
           )
         ) : (
-          <div className="grid gap-3">
-            {items.map((item) => (
-              <InboxCard
-                key={item.id}
-                zh={zh}
-                item={item}
-                tab={tab}
-                timezone={timezone}
-                onClose={() => onOpenChange(false)}
-                onAction={(action) => onItemAction(item.id, action)}
-              />
-            ))}
+          <div className="grid gap-4">
+            {pendingVisible.length > 0 && (
+              <section
+                data-testid="inbox-approvals-section"
+                className="grid gap-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Text size="caption" tone="ink" className="font-medium">
+                    {dmCopy(zh, "inbox.group.pendingApproval")} (
+                    {pendingVisible.length})
+                  </Text>
+                </div>
+                {pendingVisible.map((decision) => (
+                  <ApprovalCard
+                    key={decision.operation_id}
+                    zh={zh}
+                    decision={decision}
+                    timezone={timezone}
+                    quarantined={quarantined}
+                    busy={decisionBusyId === decision.operation_id}
+                    onInspect={setInspectTarget}
+                    onDecide={onDecideApproval}
+                    onResolve={onResolveApproval}
+                  />
+                ))}
+              </section>
+            )}
+
+            {visibleItems.length > 0 && (
+              <section className="grid gap-2.5">
+                {pendingVisible.length > 0 && (
+                  <Text size="caption" tone="muted" className="font-medium">
+                    {dmCopy(zh, "inbox.group.otherItems")}
+                  </Text>
+                )}
+                {visibleItems.map((item) => (
+                  <InboxCard
+                    key={item.id}
+                    zh={zh}
+                    item={item}
+                    tab={tab}
+                    timezone={timezone}
+                    onClose={() => onOpenChange(false)}
+                    onAction={(action) => onItemAction(item.id, action)}
+                  />
+                ))}
+              </section>
+            )}
           </div>
         )}
 
@@ -306,6 +396,22 @@ export function InboxDrawer({
             </span>
           </div>
         )}
+
+        <ApprovalDetailDialog
+          zh={zh}
+          decision={inspectTarget}
+          open={Boolean(inspectTarget)}
+          onOpenChange={(next) => {
+            if (!next) setInspectTarget(null);
+          }}
+          quarantined={quarantined}
+          busy={
+            decisionBusyId !== null &&
+            inspectTarget?.operation_id === decisionBusyId
+          }
+          onDecide={onDecideApproval}
+          onResolve={onResolveApproval}
+        />
       </SheetContent>
     </Sheet>
   );

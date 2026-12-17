@@ -588,7 +588,10 @@ func (s *Server) listAgentAdapters(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	respond(w, 200, map[string]any{"adapters": items})
+	respond(w, 200, map[string]any{
+		"adapters":    items,
+		"quarantined": s.cfg.RestoreQuarantine,
+	})
 }
 
 func (s *Server) updateAgentAdapter(w http.ResponseWriter, r *http.Request) {

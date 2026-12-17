@@ -13,6 +13,10 @@ import {
   Text,
 } from "@/components/deermate/ui";
 
+import {
+  ChatComposerExecutorControl,
+  ChatThreadGovernanceStrip,
+} from "./chat-agent-bridge";
 import { ContinuousIntents, type ContinuousIntent } from "./continuous-intents";
 import { Composer } from "./patterns/composer";
 import { AssistantAvatar, MessageBody } from "./ui";
@@ -275,6 +279,10 @@ export function SecretaryConversation({
           zh={zh}
         />
       )}
+      <ChatThreadGovernanceStrip
+        threadId={router.data?.session.data?.thread_id ?? "router"}
+        zh={zh}
+      />
       <Composer
         zh={zh}
         value={message}
@@ -282,6 +290,13 @@ export function SecretaryConversation({
         onSubmit={() => void send()}
         busy={busy}
         disabled={reconcile}
+        footer={
+          <ChatComposerExecutorControl
+            threadId={router.data?.session.data?.thread_id ?? "router"}
+            zh={zh}
+            disabled={busy || reconcile}
+          />
+        }
         label={dmCopy(
           zh,
           "secretary-conversation.what.would.you.like.to.do.today..e3086b",

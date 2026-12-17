@@ -199,6 +199,7 @@ def _format_card(row: Mapping) -> dict:
         "fire_at": row["fire_at"],
         "next_fire_at": row["next_fire_at"],
         "timezone": row["timezone"],
+        "autonomy_level": row["autonomy_level"],
         "state": row["state"],
         "revision": row["revision"],
     }
@@ -292,6 +293,10 @@ def manage_trigger_in_store(
             if active_count >= MAX_ACTIVE_TRIGGERS:
                 raise ValueError(f"Active trigger limit ({MAX_ACTIVE_TRIGGERS}) reached")
 
+            autonomy_level = str(args.get("autonomy_level") or "L1").strip() or "L1"
+            if autonomy_level not in {"L0", "L1", "L2"}:
+                raise ValueError("autonomy_level must be L0, L1, or L2")
+
             trig_id = "trg_" + uuid.uuid4().hex[:24]
             db.execute(
                 """INSERT INTO deermate_triggers
@@ -316,7 +321,7 @@ def manage_trigger_in_store(
                     0,
                     "skip",
                     1,
-                    "L1",
+                    autonomy_level,
                     "router_tool",
                     target_thread,
                     "",
@@ -396,6 +401,10 @@ def manage_trigger_in_store(
                 new_cron = parsed["raw"]
                 validate_cron_min_interval(parsed, now, new_tz)
 
+            new_autonomy = str(args.get("autonomy_level") or "").strip() or cur["autonomy_level"]
+            if new_autonomy not in {"L0", "L1", "L2"}:
+                raise ValueError("autonomy_level must be L0, L1, or L2")
+
             next_fire = 0
             if new_state == "active":
                 if cur["schedule_type"] == "one_off":
@@ -408,7 +417,7 @@ def manage_trigger_in_store(
 
             db.execute(
                 "UPDATE deermate_triggers SET title=?, prompt=?, timezone=?, fire_at=?, "
-                "cron_expr=?, state=?, next_fire_at=?, consecutive_errors=0, "
+                "cron_expr=?, autonomy_level=?, state=?, next_fire_at=?, consecutive_errors=0, "
                 "last_error_code='', last_error_message='', revision=revision+1, updated_at=? "
                 "WHERE owner=? AND id=?",
                 (
@@ -417,6 +426,7 @@ def manage_trigger_in_store(
                     new_tz,
                     new_fire,
                     new_cron,
+                    new_autonomy,
                     new_state,
                     next_fire,
                     now,
