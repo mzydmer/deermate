@@ -79,7 +79,7 @@ class Store:
         return None
 
     def submit(self, request: SubmitTask, policy: dict | None = None) -> tuple[Task, bool]:
-        fingerprint = digest({"operation": "submit", **request.model_dump()})
+        fingerprint = digest({"operation": "submit", **request.model_dump(exclude_none=True)})
         self.db.execute("BEGIN IMMEDIATE")
         try:
             previous = self._existing(request.idempotency_key, fingerprint)
@@ -94,6 +94,7 @@ class Store:
                 status=State.QUEUED,
                 created_at=stamp,
                 updated_at=stamp,
+                adapter_id=request.adapter_id or "codex",
                 policy=policy or {},
             )
             self.db.execute(
@@ -205,7 +206,7 @@ class Store:
             (task.root_task_id or task.task_id,),
         ).fetchone()
         if row is None or row[0] != task.task_id:
-            raise Conflict("continue the latest task in this Codex conversation")
+            raise Conflict("continue the latest task in this conversation")
 
     def continue_task(
         self, parent_id: str, request: ContinueTask, policy: dict
@@ -235,6 +236,7 @@ class Store:
                 prompt=request.message,
                 created_at=stamp,
                 updated_at=stamp,
+                adapter_id=parent.adapter_id,
                 root_task_id=parent.root_task_id or parent.task_id,
                 parent_task_id=parent.task_id,
                 conversation_round=parent.conversation_round + 1,

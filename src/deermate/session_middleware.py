@@ -13,6 +13,7 @@ from langchain.messages import ToolMessage
 from langgraph.types import Command
 
 from .chat_sessions import (
+    SUPPORTED_EXECUTORS,
     ChatScope,
     SessionJournal,
     SessionUnknown,
@@ -40,7 +41,7 @@ class CodingSessionMiddleware(AgentMiddleware[CodingSessionState]):
 
     def __init__(self, profiles=None):
         self.profiles = dict(DEFAULT_PROFILES if profiles is None else profiles)
-        if not self.profiles or any(v not in {"codex", "claude"} for v in self.profiles.values()):
+        if not self.profiles or any(v not in SUPPORTED_EXECUTORS for v in self.profiles.values()):
             raise ValueError("Explicit registered coding executor profiles are required")
 
     def before_agent(self, state, runtime):
@@ -72,8 +73,12 @@ class CodingSessionMiddleware(AgentMiddleware[CodingSessionState]):
             for raw in ("submit_task", "continue_task"):
                 if call["name"] in {raw, f"{server}_{raw}"}:
                     role = raw
-        elif tool is not None and call["name"] == "continue_codex" and not source:
-            role = "continue_codex"
+        elif (
+            tool is not None
+            and call["name"] in {"continue_agent", "continue_codex"}
+            and not source
+        ):
+            role = "continue_agent"
         if role is None:
             return await handler(request)
         try:
@@ -83,7 +88,7 @@ class CodingSessionMiddleware(AgentMiddleware[CodingSessionState]):
                 runtime_thread_incarnation(runtime),
             )
             saved = journal()
-            if role == "continue_codex":
+            if role == "continue_agent":
                 binding = saved.binding(scope)
                 if binding:
                     server = binding["server"]
@@ -139,7 +144,7 @@ class CodingSessionMiddleware(AgentMiddleware[CodingSessionState]):
                 server=server,
                 message=args.get("prompt") if role == "submit_task" else args.get("message"),
                 project=args.get("project_id") if role == "submit_task" else None,
-                explicit_task=args.get("task") if role == "continue_codex" else None,
+                explicit_task=args.get("task") if role == "continue_agent" else None,
                 remote_parent=args.get("task_id") if role == "continue_task" else None,
                 root_task_name=starts[0].name,
             )

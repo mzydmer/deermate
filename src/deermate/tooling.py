@@ -12,8 +12,50 @@ from pathlib import Path
 _discovering: set[str] = set()
 
 
-def runtime_config() -> dict:
+def worker_tools_config() -> list[dict]:
+    return [
+        {
+            "name": "continue_agent",
+            "group": "deermate",
+            "use": "deermate.deerflow_tools:continue_agent",
+        },
+        {
+            "name": "dispatch_agent",
+            "group": "deermate",
+            "use": "deermate.deerflow_tools:dispatch_agent",
+        },
+        {
+            "name": "continue_codex",
+            "group": "deermate",
+            "use": "deermate.deerflow_tools:continue_codex",
+        },
+    ]
+
+
+def runtime_config(worker_enabled: bool = False) -> dict:
     """Shared minimal deployment additions (no host shell or filesystem tools)."""
+    tools = [
+        {
+            "name": "secretary_route",
+            "group": "secretary",
+            "use": "deermate.continuous_middleware:secretary_route",
+        },
+        {
+            "name": "manage_trigger",
+            "group": "secretary",
+            "use": "deermate.triggers_middleware:manage_trigger",
+        },
+        {
+            "name": "web_search",
+            "group": "web",
+            "use": "deerflow.community.ddg_search.tools:web_search_tool",
+        },
+        {"name": "web_fetch", "group": "web", "use": "deermate.web_tools:web_fetch"},
+    ]
+    tool_groups = [{"name": "web"}, {"name": "secretary"}]
+    if worker_enabled:
+        tools = tools + worker_tools_config()
+        tool_groups = tool_groups + [{"name": "deermate"}]
     return {
         "extensions": {
             "middlewares": [
@@ -25,25 +67,8 @@ def runtime_config() -> dict:
                 "deermate.triggers_middleware:TriggerMiddleware",
             ]
         },
-        "tools": [
-            {
-                "name": "secretary_route",
-                "group": "secretary",
-                "use": "deermate.continuous_middleware:secretary_route",
-            },
-            {
-                "name": "manage_trigger",
-                "group": "secretary",
-                "use": "deermate.triggers_middleware:manage_trigger",
-            },
-            {
-                "name": "web_search",
-                "group": "web",
-                "use": "deerflow.community.ddg_search.tools:web_search_tool",
-            },
-            {"name": "web_fetch", "group": "web", "use": "deermate.web_tools:web_fetch"},
-        ],
-        "tool_groups": [{"name": "web"}, {"name": "secretary"}],
+        "tools": tools,
+        "tool_groups": tool_groups,
         "plugins": [
             {"name": "deermate-continuous", "use": "deermate.continuous:install", "required": True},
             {"name": "deermate-briefing", "use": "deermate.briefing:install", "required": True},

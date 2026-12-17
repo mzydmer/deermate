@@ -154,7 +154,7 @@ def controller(settings):
 
 
 def app_config(settings):
-    tooling = runtime_config()
+    tooling = runtime_config(worker_enabled=bool(settings["worker"]["enabled"]))
     return {
         "config_version": 62,
         "models": [
@@ -173,18 +173,8 @@ def app_config(settings):
         },
         "stream_bridge": {"type": "memory"},
         "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-        "tools": tooling["tools"] + ([
-            {
-                "name": "continue_codex",
-                "group": "deermate",
-                "use": "deermate.deerflow_tools:continue_codex",
-            }
-        ]
-        if settings["worker"]["enabled"]
-        else []),
-        "tool_groups": tooling["tool_groups"] + (
-            [{"name": "deermate"}] if settings["worker"]["enabled"] else []
-        ),
+        "tools": tooling["tools"],
+        "tool_groups": tooling["tool_groups"],
         "plugins": tooling["plugins"],
         "extensions": tooling["extensions"],
         "memory": {"enabled": False},

@@ -232,6 +232,7 @@ func (s *Server) routes() {
 	s.evaluationFixtureRoutes()
 	s.continuousRoutes()
 	s.authorizationRoutes()
+	s.agentAdapterRoutes()
 	s.memoryRoutes()
 	s.briefingRoutes()
 	s.briefingActionRoutes()

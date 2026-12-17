@@ -344,8 +344,10 @@ class RemoteTaskBridge(TaskBridge):
                     result["result"][field] = f"{self.instance_id}:{value}"
         return result
 
-    async def submit(self, project_id, prompt, idempotency_key):
-        return self._bound(await super().submit(project_id, prompt, idempotency_key))
+    async def submit(self, project_id, prompt, idempotency_key, adapter_id=None):
+        return self._bound(
+            await super().submit(project_id, prompt, idempotency_key, adapter_id=adapter_id)
+        )
 
     async def status(self, task_id):
         return self._bound(await super().status(self.native_id(task_id)))

@@ -169,13 +169,15 @@ class RelayDirectoryBridge:
         finally:
             await bridge.close()
 
-    async def submit(self, project_id, prompt, idempotency_key):
+    async def submit(self, project_id, prompt, idempotency_key, adapter_id=None):
+        extra = {"adapter_id": adapter_id} if adapter_id is not None else {}
         return await self.operation(
             "submit",
             project=project_id,
             project_id=project_id,
             prompt=prompt,
             idempotency_key=idempotency_key,
+            **extra,
         )
 
     async def status(self, task_id):

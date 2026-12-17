@@ -11,6 +11,10 @@ from .conversation import HISTORY_LIMIT, ConversationError, select_parent
 from .models import ContinueTask, SubmitTask
 from .store import digest
 
+SUPPORTED_EXECUTORS = frozenset(
+    {"codex", "claude", "claude-code", "gemini", "qoder", "research"}
+)
+
 
 class SessionUnknown(ConversationError):
     pass
@@ -91,7 +95,7 @@ class SessionJournal:
             return dict(row) if row else None
 
     def reserve(self, scope, call, fingerprint, *, executor, server, project, expected, seed):
-        if executor not in {"codex", "claude"}:
+        if executor not in SUPPORTED_EXECUTORS:
             raise ConversationError("Unsupported coding executor.")
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -326,7 +330,7 @@ async def ask_in_chat(
         if project is None:
             raise ConversationError("No coding session yet; submit a registered project first.")
         body = SubmitTask(project_id=project, prompt=message, idempotency_key=key)
-        arguments = body.model_dump()
+        arguments = body.model_dump(exclude_none=True)
         data = {
             "submit_tool": "submit_task",
             "status_tool": "get_task_status",

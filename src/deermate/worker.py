@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 
 from . import telemetry
+from .adapters import AdapterRegistry, AgentAdapter, default_registry
 from .authorization import admit_remote, local_grant
-from .codex import CodexAdapter
 from .config import Settings
 from .models import ACTIVE, Conflict, State
 from .rpc import RpcError
@@ -16,8 +16,9 @@ from .workspace import collect, prepare
 
 
 class Worker:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, registry: AdapterRegistry | None = None):
         self.settings = settings
+        self.registry = registry or default_registry()
         self.settings.state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(settings.state_dir, 0o700)
         self.lock = (settings.state_dir / "worker.lock").open("a")
@@ -28,7 +29,7 @@ class Worker:
             raise RuntimeError("another worker owns this state directory") from error
         self.store = Store(settings.state_dir / "tasks.sqlite3")
         self.running: dict[str, asyncio.Task] = {}
-        self.adapters: dict[str, CodexAdapter] = {}
+        self.adapters: dict[str, AgentAdapter] = {}
         self.validating: set[str] = set()
         self.loop_task: asyncio.Task | None = None
         self.stopping = False
@@ -166,8 +167,13 @@ class Worker:
             if self.store.get(task_id).status == State.CANCELLING:
                 self.store.update(task_id, status=State.CANCELLED)
                 return
-            adapter = CodexAdapter(
-                self.settings, task, lambda kind, payload: self._record(task_id, kind, payload)
+            if self.registry.get(task.adapter_id) is None:
+                raise Conflict(f"unknown adapter: {task.adapter_id}")
+            adapter = self.registry.create(
+                task.adapter_id,
+                self.settings,
+                task,
+                lambda kind, payload: self._record(task_id, kind, payload),
             )
             self.adapters[task_id] = adapter
             timeout = (
@@ -272,7 +278,7 @@ class Worker:
                 self.adapters.pop(task_id, None)
                 self.validating.discard(task_id)
 
-    async def _close_adapter(self, task_id: str, adapter: CodexAdapter) -> bool:
+    async def _close_adapter(self, task_id: str, adapter: AgentAdapter) -> bool:
         try:
             await adapter.close()
         except asyncio.CancelledError:

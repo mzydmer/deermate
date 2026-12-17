@@ -24,6 +24,7 @@ class SubmitTask(BaseModel):
     project_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     prompt: str = Field(min_length=1, max_length=32_000)
     idempotency_key: str = Field(min_length=1, max_length=128)
+    adapter_id: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 
 class ResumeTask(BaseModel):
@@ -51,6 +52,7 @@ class Task(BaseModel):
     prompt: str
     created_at: str
     updated_at: str
+    adapter_id: str = "codex"
     attempt: int = 1
     root_task_id: str | None = None
     parent_task_id: str | None = None

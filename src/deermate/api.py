@@ -1,3 +1,4 @@
+import asyncio
 import os
 import re
 import secrets
@@ -162,10 +163,18 @@ def create_app(settings: Settings, token: str | None = None) -> FastAPI:
             "remote": False,
         }
 
+    @app.get("/adapters", dependencies=auth)
+    async def adapters(request: Request):
+        remote(request, "check")
+        healths = await asyncio.to_thread(worker(request).registry.probe_all, settings)
+        return {"adapters": [h.model_dump() for h in healths]}
+
     @app.post("/tasks", dependencies=auth)
     async def submit(body: SubmitTask, request: Request, response: Response):
         if body.project_id not in settings.projects:
             raise HTTPException(404, "Project is not registered")
+        if body.adapter_id is not None and worker(request).registry.get(body.adapter_id) is None:
+            raise HTTPException(422, "Adapter is not registered")
         grant_id = remote(request, "submit", project=body.project_id)
         from .work_reports import authorize_work
 

@@ -249,9 +249,20 @@ class TaskBridge:
                 "Worker returned an invalid task response; outcome is unknown."
             ) from error
 
-    async def submit(self, project_id: str, prompt: str, idempotency_key: str) -> dict:
-        request = SubmitTask(project_id=project_id, prompt=prompt, idempotency_key=idempotency_key)
-        task = await self._request("POST", "/tasks", request.model_dump())
+    async def submit(
+        self,
+        project_id: str,
+        prompt: str,
+        idempotency_key: str,
+        adapter_id: str | None = None,
+    ) -> dict:
+        request = SubmitTask(
+            project_id=project_id,
+            prompt=prompt,
+            idempotency_key=idempotency_key,
+            adapter_id=adapter_id,
+        )
+        task = await self._request("POST", "/tasks", request.model_dump(exclude_none=True))
         # DeerFlow's submit parser only accepts running. Polling resolves even a
         # duplicate of an already terminal task without replaying its execution.
         return {"task_id": task.task_id, "status": "running", "worker_status": task.status.value}

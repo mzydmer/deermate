@@ -132,7 +132,7 @@ def create_server(token_path: Path, port: int = 18777, *, bridge=None) -> Server
             with telemetry.span(
                 "mcp.server", parent=parent, attributes={"deermate.tool_name": name}
             ):
-                payload = await operation(**request.model_dump())
+                payload = await operation(**request.model_dump(exclude_none=True))
             return CallToolResult(
                 structuredContent=payload,
                 content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],

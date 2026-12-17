@@ -291,10 +291,20 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
     assert config["tools"][4:] == (
         [
             {
+                "name": "continue_agent",
+                "group": "deermate",
+                "use": "deermate.deerflow_tools:continue_agent",
+            },
+            {
+                "name": "dispatch_agent",
+                "group": "deermate",
+                "use": "deermate.deerflow_tools:dispatch_agent",
+            },
+            {
                 "name": "continue_codex",
                 "group": "deermate",
                 "use": "deermate.deerflow_tools:continue_codex",
-            }
+            },
         ]
         if enabled
         else []
@@ -330,3 +340,32 @@ def test_actual_pinned_helm_chart(settings, tmp_path, enabled):
         "deermate.triggers_middleware:TriggerMiddleware",
     ]
     assert config["models"][0]["api_key"] == "$DEERMATE_MODEL_API_KEY"
+
+
+def test_ack_app_config_worker_tools(settings):
+    settings["worker"]["enabled"] = False
+    disabled = ack.app_config(settings)
+    assert [t["name"] for t in disabled["tools"]] == [
+        "secretary_route",
+        "manage_trigger",
+        "web_search",
+        "web_fetch",
+    ]
+    assert disabled["tool_groups"] == [{"name": "web"}, {"name": "secretary"}]
+
+    settings["worker"]["enabled"] = True
+    enabled = ack.app_config(settings)
+    assert [t["name"] for t in enabled["tools"]] == [
+        "secretary_route",
+        "manage_trigger",
+        "web_search",
+        "web_fetch",
+        "continue_agent",
+        "dispatch_agent",
+        "continue_codex",
+    ]
+    assert enabled["tool_groups"] == [
+        {"name": "web"},
+        {"name": "secretary"},
+        {"name": "deermate"},
+    ]
