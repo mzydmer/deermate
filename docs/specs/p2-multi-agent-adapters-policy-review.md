@@ -1,9 +1,9 @@
 # P2 规格设计：开放多 Agent 适配接入与 Go 独立策略审校层
 
-- **Status:** Accepted（全部 9 项设计决策与交互稿 3 项评审结论已确认，尚未开始编码；待用户指令后按第 8.2 节实施）
+- **Status:** Implemented（切片 1–5 均已实现并通过本地离线测试与契约验证；真机在线 Claude Code / Gemini CLI / Qoder CLI 实跑收据与托管实例部署仍待单独授权验收）
 - **Phase:** P2（对应 [技术架构与演进路线](../product/technical/architecture.md)、[编排与执行](../product/technical/orchestration.md)、[定时任务提醒与主动提醒演进](../product/technical/proactive-scheduling.md)；roadmap M3 / M5 的相关验收项）
-- **Requirement IDs:** 审定后在 [SPEC.md](../SPEC.md) 登记 `FR-P2-01` ~ `FR-P2-10`；沿用 `NFR-003`（提示词之外的权限与执行边界）、`NFR-004`（离线测试，真实模型测试单独标识）、`NFR-005`（可复核记录）、`NFR-008`（前端规范）、`NFR-009`（可观测）
-- **Updated:** 2026-12-15
+- **Requirement IDs:** 已在 [SPEC.md](../SPEC.md) 登记 `FR-P2-01` ~ `FR-P2-10` 与 `AC-P2-01` ~ `AC-P2-11`；沿用 `NFR-003`（提示词之外的权限与执行边界）、`NFR-004`（离线测试，真实模型测试单独标识）、`NFR-005`（可复核记录）、`NFR-008`（前端规范）、`NFR-009`（可观测）
+- **Updated:** 2026-12-21
 - **Base:** `main` @ `519cf8e`
 - **Scope Summary:** 本文档覆盖 P2 的**技术改造**（Agent 适配契约 v1、Worker 适配器注册表、Go 能力准入、Go 策略审校层与凭据代理、审批流接入 P1 收件箱）、**产品与交互设计**（执行 Agent 管理、对话内执行方选择、审批卡片、自动化等级 L0–L3）与**前端架构**。全部 9 项关键决策与交互稿评审结论已确认（见第 9 节）。
 

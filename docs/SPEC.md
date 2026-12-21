@@ -1,8 +1,10 @@
 # DeerMate 基础规格
 
-文档版本：0.4（M4.5 Alpha 分阶段实施）。更新：2026-11-04。本文记录产品行为与验收基线；当前交付状态以 [STATUS.md](STATUS.md) 为准，历史变化见 [EVOLUTION.md](EVOLUTION.md)。
+文档版本：0.5（P2 切片 1–5 离线完成，待实机 CLI 验收与云端发布）。更新：2026-12-21。本文记录产品行为与验收基线；当前交付状态以 [STATUS.md](STATUS.md) 为准，历史变化见 [EVOLUTION.md](EVOLUTION.md)。
 
 需求编号在后续版本保持稳定。编号被替代时保留替代关系，不将旧编号重新分配给另一种功能。状态中的“已实现”只描述实现范围，不意味着已合并、发布或通过生产安全审计。
+
+2026-12-21 登记 P2 `FR-P2-01` ~ `FR-P2-10` 与 `AC-P2-01` ~ `AC-P2-11`（[P2 规格](specs/p2-multi-agent-adapters-policy-review.md)）：切片 1–5 已完成契约 v1、`codex`/`claude-code`/`gemini-cli`/`qoder-cli`/`research` 适配器、Go 独立 Policy Gate 与 GitHub 凭据代理、审批/执行 Agent/对外规则受管界面、L2 触发器及 24 小时授权到期提醒的本地离线验证；物理机器在线 Claude/Gemini/Qoder CLI 实跑与云端部署仍待独立验收。
 
 2026-11-04 新增 FR-033 [默认秘书与记忆设置](specs/default-secretary-memory-settings.md)：交互与手动工作默认可用，覆盖 FR-030–FR-032 的交互默认关闭；来源和自动执行仍独立接纳。
 
@@ -70,6 +72,16 @@
 | FR-033 | 登录后直接使用秘书与手动工作，沿用对话模型；设置展示本人记忆管理，保留原采集选择、背景暂停和未知操作身份 | 已实现、本地验收并部署既有云端，见[专项规格](specs/default-secretary-memory-settings.md)；范围见 STATUS |
 | FR-033 | 产品页面提供文档入口，独立文档中心按客户使用指南、技术方案、变更日志组织；暂不提供接口与部署指南；后续变更必须检查文档影响 | 已本地实现，发布与验证见[专项规格](specs/product-documentation.md)；[文档约束](DOCUMENTATION_POLICY.md) |
 | FR-034 | 私人助手工作台以统一输入、自动记忆、本人来源与范围、可纠正/遗忘/暂停及话题级临时模式提供连续体验，保留原执行会话和授权 | 工作台 v2 已实现并发布；WS2-01–21 的本地/真实模型/Native/云端各自验收范围见[计划](specs/workspace-assistant-v2-plan.md) |
+| FR-P2-01 | Agent Adapter Contract v1：统一清单（`id`/`capabilities`/`write_scope`/`session_model`/`interrupt`/`outbound_actions`/`evidence`/`runtime`）、健康探测与 `AdapterRegistry` 注册发现 | P2 切片 1 已实现并离线验收（`codex` 平移保留兼容别名） |
+| FR-P2-02 | Go 控制面唯一准入：按「能力 × 设备 × 授权 × 启用状态 × 健康度」纯函数确定性调度，`not_admitted` 不静默降级；Router 工具使用通用 `continue_agent` / `dispatch_agent`（保留 `continue_codex` 1 周期别名） | P2 切片 1 已实现并离线验收 |
+| FR-P2-03 | 原生官方 Claude Code 流式适配器：使用官方 `stream-json` 双向协议，三重硬拒绝绕过权限标记，支持只读 `plan` 拒写、任务级精确命令审批、`AskUserQuestion`、`--resume` 连续会话与独立验证 | P2 切片 4 已实现并离线 fixture 验证（真机在线 CLI 待授权实跑） |
+| FR-P2-04 | 通用 ACP JSON-RPC 2.0 适配器与配置驱动的 Gemini CLI / Qoder CLI 接入：文件代理严格限制在任务 worktree 内、禁用 `terminal/*`、拒绝 bypass/yolo 模式与启动参数、凭据只探测存在性不读取明文 | P2 切片 5 已实现并离线 fixture 验证（真机在线 CLI 待授权实跑） |
+| FR-P2-05 | 只读调研适配器（`write_scope=none`）：零 `subprocess`/Shell、不分配可写 worktree、跳过测试验证；逐段 `O_NOFOLLOW` 拒绝越界/符号链接/`.git`/敏感文件，防 SSRF 公开网页读取并隔离于 `untrusted_reference` 标签 | P2 切片 4 已实现并离线验收 |
+| FR-P2-06 | Go 独立策略审校层（Policy Gate）：外发意图规范化与稳定 `operation_id`，硬拒绝默认分支/合并/越界写，可选无工具审校模型只能收紧不能放宽，全流程审计落盘 | P2 切片 2 已实现并离线对抗验收 |
+| FR-P2-07 | Go 托管 GitHub 写凭据与单次作用域租约代理：AES-256-GCM 独立加密存储，代理校验仓库/分支/草稿 PR 且令牌不进提示词或 worktree，`outcome_unknown` 禁止自动重放 | P2 切片 2 已实现并离线验收 |
+| FR-P2-08 | 统一审批流与受管 UI：收件箱置顶 `approval_request`（安静时段不折叠不静默延期）+ 对话/详情审批卡，按设备分页签「执行 Agent」、「对外规则」（仅开放 L0–L2，隐藏 L3）与输入框「执行方」切换菜单 | P2 切片 3 已实现并完成单测、设计门禁与合成浏览器合同验证 |
+| FR-P2-09 | 定时触发器支持 L2「准备好草稿并通知批准」，继续拒绝 L3；`RestoreQuarantine` 冷备隔离期冻结变更与外发但保留撤销租约与清除凭据出口 | P2 切片 2–3 已实现并离线验收 |
+| FR-P2-10 | 设备连接器主动同步本地 `/adapters` 能力与健康状态至 Go 控制面；授权进入 24 小时到期窗口时向收件箱推送去重 `lease_expiring` 提醒 | P2 切片 4 已实现并离线验收 |
 
 ## M1 接口与任务契约
 
@@ -138,6 +150,17 @@
 | AC-M2-02 | 远程断线、重连、撤权和取消状态真实可见，未知副作用不重放 | SSH 协议及完整 Gateway 链路的同机 fixture 范围通过；撤权后不假称已取消、恢复授权后确认先前取消，且无新原生会话/轮次；另有实际云端受限账号/家庭反向链路断线恢复与只读核对，见[家庭链路](specs/m2-home-reverse-link.md)；实际到期仍待观察。基础 fixture 见[M2.2](specs/m2-ssh-worker.md)与[M2.3](specs/m2-gateway-ssh-demo.md) |
 | AC-M2-03 | 本地容器服务可登录，经 SSH 调用真实 Codex 并返回独立验证；重启保留结果，重复请求不重复执行 | [M2.5 规格](specs/m2-local-docker.md)、[本地 Docker 指南](local-docker.md)、[真实验收收据](verification/local-docker-2026-10-26.json)；模型选工具由本地管理员/key 入口替代 |
 | AC-M2-04 | 同一聊天连续追问使用同一个原生 session/workspace，每轮独立跟踪与验证，保留父结果且不重放 | [多轮规格](specs/m2-codex-conversation.md)、[真实三轮收据](verification/codex-conversation-live-2026-10-29.json) |
+| AC-P2-01 | Codex 平移为契约 v1 适配器后保持既有行为与兼容别名 | [test_adapters.py](../tests/test_adapters.py)、[test_worker.py](../tests/test_worker.py)（离线通过） |
+| AC-P2-02 | 清单缺失字段、未知能力或版本不符均被 Go 与 Python 校验拒绝 | [test_adapters.py](../tests/test_adapters.py)、[agent_adapters_test.go](../backend/internal/controlplane/agent_adapters_test.go)（离线通过） |
+| AC-P2-03 | Go 准入纯函数结果确定，未知能力拒绝为 `invalid_request`，不满足能力返回 `capability_mismatch` 且绝不降级 | [agent_adapters_test.go](../backend/internal/controlplane/agent_adapters_test.go)（离线通过） |
+| AC-P2-04 | Claude Code、Gemini CLI、Qoder CLI 各自完成「改代码 → diff → 独立验证」一轮并支持会话续接 | 离线 fixture 已通过：[test_claude_and_research.py](../tests/test_claude_and_research.py)、[test_acp_adapters.py](../tests/test_acp_adapters.py)；真实在线物理 CLI 收据待单独授权分别补采 |
+| AC-P2-05 | 只读调研适配器零 `subprocess`/Shell、不分配可写 worktree、直接 `validate()` 抛 `PermissionError`，拒绝越界/符号链接/`.git`/`.env` 与非公网 SSRF | [test_claude_and_research.py](../tests/test_claude_and_research.py)（AST + 运行时离线通过） |
+| AC-P2-06 | 所有外发动作经 Policy Gate 规范化，硬拒绝项无法被任何等级或审校模型放宽 | [policy_gate_test.go](../backend/internal/controlplane/policy_gate_test.go)、[test_policy_review.py](../tests/test_policy_review.py)（离线通过） |
+| AC-P2-07 | L2 审批流：收件箱与对话卡同源状态、过期视为拒绝、批准后按 `operation_id` 幂等执行 | [policy_gate_test.go](../backend/internal/controlplane/policy_gate_test.go)、[p2-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/p2-surfaces.dom.test.tsx)（离线与合成浏览器通过） |
+| AC-P2-08 | 令牌不进提示词、worktree、转录或日志；单次作用域租约到期或范围不符即失效 | [policy_gate_test.go](../backend/internal/controlplane/policy_gate_test.go)（离线通过） |
+| AC-P2-09 | 恶意 Issue 注入、伪造回执、重复外发、中断 `outcome_unknown`、冷备冻结与只读越权等对抗场景均离线拦截 | [policy_gate_test.go](../backend/internal/controlplane/policy_gate_test.go)（离线通过） |
+| AC-P2-10 | 受管新页面通过设计门禁、CSS 预算（`1025/1100`）、六态与五宽双主题浏览器合同 | `design_gate.py`、`verify_frontend_contracts.cjs` 144 项（切片 3 已记录通过） |
+| AC-P2-11 | ACP/Claude 出现 bypass/yolo 参数或运行期切换即拒绝；ACP worktree 外文件读写、`.git` 写入与 `terminal/*` 均被拒并审计；`allow_session` 不向对端回传 `allow_always` | [test_acp_adapters.py](../tests/test_acp_adapters.py)、[test_claude_and_research.py](../tests/test_claude_and_research.py)（离线通过） |
 
 上述文件是证据入口，不表示每项已覆盖所有边界。当前跑过哪些命令、对应哪个代码版本，以 [STATUS.md](STATUS.md) 为准。
 

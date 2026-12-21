@@ -1,0 +1,34 @@
+manifest:
+  id: qoder-cli
+  display_name: Qoder CLI
+  contract_version: 1
+  kind: coding
+  capabilities:
+    - code.read
+    - code.write.worktree
+    - shell.worktree
+    - session.resume
+  write_scope: worktree
+  session_model: native_root
+  interrupt: confirmed
+  outbound_actions: []
+  evidence:
+    diff: true
+    transcript: bounded
+    validation_hook: true
+  runtime:
+    binary: qoder
+    min_version: "0.1.0"
+command:
+  - qoder
+  - --acp
+settings_command_field: qoder_command
+version_args:
+  - --version
+login_check:
+  env_vars:
+    - QODER_API_KEY
+    - QODER_TOKEN
+  credential_paths:
+    - ~/.qoder/credentials.json
+    - ~/.qoder/auth.json

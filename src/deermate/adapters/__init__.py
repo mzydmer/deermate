@@ -1,5 +1,15 @@
 """Normalized DeerMate execution adapter contracts and registry."""
 
+from .acp import (
+    GEMINI_PROFILE,
+    QODER_PROFILE,
+    ACPAdapter,
+    ACPLoginCheck,
+    ACPProfile,
+    check_acp_login,
+    load_acp_profile,
+    load_builtin_acp_profiles,
+)
 from .base import (
     ADAPTER_ID_PATTERN,
     CONTRACT_VERSION,
@@ -34,14 +44,19 @@ __all__ = [
     "CLAUDE_CODE_MANIFEST",
     "CONTRACT_VERSION",
     "CODEX_MANIFEST",
+    "GEMINI_PROFILE",
     "KNOWN_CAPABILITIES",
     "KNOWN_HEALTH_STATES",
     "KNOWN_INTERRUPT_MODES",
     "KNOWN_KINDS",
     "KNOWN_SESSION_MODELS",
     "KNOWN_WRITE_SCOPES",
+    "QODER_PROFILE",
     "RESEARCH_MANIFEST",
     "WRITE_CAPABILITIES",
+    "ACPAdapter",
+    "ACPLoginCheck",
+    "ACPProfile",
     "AdapterEvidence",
     "AdapterFactory",
     "AdapterHealth",
@@ -54,7 +69,10 @@ __all__ = [
     "CodexAdapter",
     "RecordFn",
     "ResearchAdapter",
+    "check_acp_login",
     "default_registry",
+    "load_acp_profile",
+    "load_builtin_acp_profiles",
     "parse_version",
     "probe_binary",
 ]

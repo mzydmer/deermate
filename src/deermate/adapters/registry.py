@@ -228,7 +228,34 @@ def _check_claude_health(settings: Settings | None) -> tuple[str, str | None, st
     return None
 
 
+def _make_acp_health_checker(
+    profile,
+) -> Callable[[Settings | None], tuple[str, str | None, str] | None]:
+    def _check(settings: Settings | None) -> tuple[str, str | None, str] | None:
+        if settings is None:
+            return None
+        from ..config import find_forbidden_acp_flag
+
+        cmd = getattr(settings, profile.settings_command_field, None)
+        if not cmd:
+            return None
+        forbidden = find_forbidden_acp_flag(cmd)
+        if forbidden is not None:
+            return (
+                "error",
+                None,
+                (
+                    "forbidden permission-bypass flag in "
+                    f"{profile.settings_command_field}: {forbidden}"
+                ),
+            )
+        return None
+
+    return _check
+
+
 def default_registry() -> AdapterRegistry:
+    from .acp import GEMINI_PROFILE, QODER_PROFILE, ACPAdapter
     from .claude_code import CLAUDE_CODE_MANIFEST, ClaudeCodeAdapter
     from .research import RESEARCH_MANIFEST, ResearchAdapter
 
@@ -248,6 +275,17 @@ def default_registry() -> AdapterRegistry:
         ),
         health_checker=_check_claude_health,
     )
+    for profile in (GEMINI_PROFILE, QODER_PROFILE):
+        registry.register(
+            profile.manifest,
+            lambda s, t, r, _p=profile: ACPAdapter(s, t, r, profile=_p),
+            binary_resolver=lambda s, _p=profile: (
+                getattr(s, _p.settings_command_field)[0]
+                if s is not None
+                else _p.manifest.runtime.binary
+            ),
+            health_checker=_make_acp_health_checker(profile),
+        )
     registry.register(
         RESEARCH_MANIFEST,
         ResearchAdapter,

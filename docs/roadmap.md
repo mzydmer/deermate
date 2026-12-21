@@ -77,6 +77,8 @@ The separate [SSH receipt](verification/ssh-transport-2026-10-25.json) covers 22
 
 Exit criterion: a test issue produces an isolated patch, test evidence, and independent review; duplicate events do not create duplicate PRs.
 
+P2 offline progress (2026-12-21): Slices 1–5 of the [P2 specification](specs/p2-multi-agent-adapters-policy-review.md) (`FR-P2-01`–`FR-P2-10`, `AC-P2-01`–`AC-P2-11`) are implemented and offline-verified (`codex`, native `claude-code`, generic ACP `gemini-cli`/`qoder-cli`, read-only `research`, Go Policy Gate, encrypted GitHub credential proxy, approval/agent/policy UI, L2 triggers, and 24h `lease_expiring` reminders). The M3 checkboxes above remain unchecked until separately authorized live CLI/GitHub runs and cloud deployment acceptance complete; see [STATUS.md](STATUS.md).
+
 ## M4 — Build the daily workspace
 
 User-requested M4.1 UI work starts on the M2 runtime while specialist routing remains pending. See [workspace source](../frontend/README.md) and [M4.1 spec](specs/m4-workspace-refresh.md).

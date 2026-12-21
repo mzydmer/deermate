@@ -2,6 +2,8 @@
 
 ## 待发布
 
+- 落地 P2 切片 5「通用 ACP 适配器、Gemini CLI 与 Qoder CLI 接入及 SPEC 正式登记」：新增基于 JSON-RPC 2.0 stdio 的通用 ACP 客户端适配器及零依赖 YAML 配置解析，随包内置 `gemini.yaml`（`gemini-cli`）与 `qoder.yaml`（`qoder-cli`）两份执行器配置；实现工作树文件代理（严格拦截目录穿越、符号链接逃逸、`.git` 读写及只读项目写入）、禁用客户端 `terminal/*` 能力、硬拒绝 `--yolo`/`-y`/`--approval-mode yolo`/`bypassPermissions` 等绕过参数及运行期 yolo 模式切换、单次任务内精确命令 `allow_session`（始终向对端回传 `allow_once` 绝不写永久授权）、基于 `session/load` 的会话续接及仅探测存在性不读取明文的登录检查，并在 `SPEC.md` 正式登记 `FR-P2-01`–`FR-P2-10` 与 `AC-P2-01`–`AC-P2-11`；本项仅完成本地离线测试 fixture 与 Go/Python 全量单测验证，尚未连接真实在线物理 CLI 实跑或部署至云端实例。
+
 - 落地 P2 切片 4「Claude Code 官方流式接入、只读调研沙箱与租约到期提醒」：新增基于官方 `claude -p --output-format stream-json --input-format stream-json` 的原生 Claude Code 适配器（硬禁止 `--dangerously-skip-permissions`/`--allow-dangerously-skip-permissions`/`--yolo`/`bypassPermissions`，只读项目自动切入 `plan` 模式并拒绝修改/命令执行，可写项目内嵌 `Bash` 按单次任务内精确命令 `allow_session` / `allow_once` / `deny` 三态审批与 worktree Diff/验证回执）、零子进程/零 worktree 的**只读调研（`research`）**适配器（`write_scope="none"`、跳过 `git worktree` 创建与 Shell 验证、支持防路径穿越/`O_NOFOLLOW`/防敏感文件与防 SSRF 公开网页抓取且外源内容包入 `untrusted_reference` 隔离标签）、设备连接器 `/adapters` 探测能力与健康状态自动上报控制面，以及 Go 控制面 24 小时授权租约到期提醒（`lease_expiring` 站内收件箱去重提示）；本项仅完成本地离线测试 double 验证，未部署到云端实例且暂未接入真实在线物理 Claude/Gemini CLI 实跑。
 
 - 落地 P2「开放多 Agent 适配接入 + Go 独立策略审校层」控制台与策略界面（含前序控制器底座）：控制面新增可插拔执行 Agent 注册表与能力准入调度（覆盖 Codex、Claude Code、Gemini CLI、Qoder CLI 与内置 DeerFlow）、独立无共享上下文的 Go 策略审校与结构化外发规范化（`vcs.push_branch` / `vcs.open_pr` / `vcs.comment`）、控制面托管 GitHub 凭证租约及 `outcome_unknown` 禁止自动重放屏障；设置新增按设备分页签的**「执行 Agent」**管理页与**「对外规则」**（仅开放 `L0`–`L2` 与仓库/分支前缀边界、`L3` 不在界面开放、恢复隔离期内保持一键撤销/吊销可用），对话输入框新增**「执行方」切换菜单**与回退说明，收件箱顶部置顶**「待你批准」**审批卡、工作详情同步展示外发审校记录，定时任务开放 **L2「准备好草稿并通知批准」**模式（`L3` 仍拒绝）。本项已完成本地 Go/Python/前端单测、设计门禁与浏览器合同验证，尚未部署到云端实例。

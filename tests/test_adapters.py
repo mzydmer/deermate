@@ -106,8 +106,9 @@ def test_adapter_manifest_rejects_missing_required_fields():
 
 def test_registry_and_binary_probing():
     reg = default_registry()
-    assert reg.ids() == ["claude-code", "codex", "research"]
-    assert [m.id for m in reg.manifests()] == ["claude-code", "codex", "research"]
+    expected = ["claude-code", "codex", "gemini-cli", "qoder-cli", "research"]
+    assert reg.ids() == expected
+    assert [m.id for m in reg.manifests()] == expected
 
     with pytest.raises(ValueError, match="already registered"):
         reg.register(CODEX_MANIFEST, CodexAdapter)
@@ -299,11 +300,15 @@ def test_api_adapters_endpoint_and_unknown_adapter_rejection(settings):
         assert [a["adapter_id"] for a in body["adapters"]] == [
             "claude-code",
             "codex",
+            "gemini-cli",
+            "qoder-cli",
             "research",
         ]
         by_id = {a["adapter_id"]: a for a in body["adapters"]}
         assert by_id["codex"]["status"] in {"ready", "missing_binary"}
         assert by_id["claude-code"]["status"] in {"ready", "missing_binary", "version_low"}
+        assert by_id["gemini-cli"]["status"] in {"ready", "missing_binary", "version_low"}
+        assert by_id["qoder-cli"]["status"] in {"ready", "missing_binary", "version_low"}
         assert by_id["research"]["status"] == "ready"
 
         bad = client.post(

@@ -60,18 +60,18 @@ Worker 侧清理原生进程时仅操作自身创建的进程组，并先保存�
 
 在 Go 控制面与工作台中，多执行器与外发审校的底层契约及管理界面已分切片接入（仍处于本地合成验收阶段，真实外网发布需后续独立集成验收）：
 
-- **受控多 Agent 适配器协议与按设备管理**：控制面与本地 Worker 均已注册并接入 `codex`、`claude-code`（原生官方 `claude -p --output-format stream-json --input-format stream-json` 流式协议，硬禁止所有 `--yolo`/`--dangerously-skip-permissions`/`bypassPermissions` 绕过参数，只读项目自动切换 `plan` 并拒绝写操作与 Shell，可写项目内嵌任务作用域精确命令 `allow_session` 审批与 worktree Diff/验证回执）与只读调研 **`research`**（`write_scope="none"`，零 `subprocess`/Shell、零 worktree 创建、基于 `O_NOFOLLOW` 拒绝目录穿越/符号链接/`.git`/敏感文件、防 SSRF 公开网页抓取并将外源内容隔离在 `untrusted_reference` 标签内）；`deermate-device` 连接器自动探测并上报本机 `/adapters` 清单与健康度至 `POST /api/agent-devices/adapters`，控制面按能力标签做确定性准入、缺失能力回退以及「对话输入框执行方菜单」切换（任务卡片仅保留「停止」），并在设备授权进入 24 小时到期窗口时由 `pumpTriggers` 推送去重的 `lease_expiring` 站内收件箱续期提醒。通用 ACP、Gemini CLI 与 Qoder CLI 适配器留待下一切片完成。
+- **受控多 Agent 适配器协议与按设备管理**：控制面与本地 Worker 均已注册并接入五类契约适配器——`codex`、`claude-code`（原生官方 `claude -p --output-format stream-json --input-format stream-json` 流式协议，三重硬禁止所有 `--yolo`/`--dangerously-skip-permissions`/`bypassPermissions` 绕过参数）、共用通用 ACP JSON-RPC 2.0 适配器的 **`gemini-cli`** 与 **`qoder-cli`**（通过配置驱动，文件代理严格限制在任务 worktree 内、禁用 `terminal/*`、硬拒绝 bypass/yolo 启动参数与运行期模式切换、`allow_session` 仅在任务内复用且始终向对端回传 `allow_once`、登录检查只看环境变量与凭据文件存在性不读明文），以及只读调研 **`research`**（`write_scope="none"`，零 `subprocess`/Shell、零 worktree 创建、基于 `O_NOFOLLOW` 拒绝目录穿越/符号链接/`.git`/敏感文件、防 SSRF 公开网页抓取并将外源内容隔离在 `untrusted_reference` 标签内）；`deermate-device` 连接器自动探测并上报本机 `/adapters` 清单与健康度至 `POST /api/agent-devices/adapters`，控制面按能力标签做确定性准入、缺失能力回退以及「对话输入框执行方菜单」切换（任务卡片仅保留「停止」），并在设备授权进入 24 小时到期窗口时由 `pumpTriggers` 推送去重的 `lease_expiring` 站内收件箱续期提醒。
 - **独立 Go 策略审校与外发租约**：所有 `vcs.push_branch`、`vcs.open_pr`、`vcs.comment` 等外发意图统一先进入 Go 控制面进行结构化规范化、不可信内容隔离与定制规则（仅开放 `L0`–`L2`）判断；开启独立审校模型后，审校器只可收紧限制、绝不放宽硬拒绝边界。GitHub 凭证全程仅托管于控制面并按租约注入代理。
 - **收件箱与工作详情审批闭环**：待批准外发操作置顶呈现在收件箱「待你批准」分组、对话输入区上方与任务详情抽屉中；若外发执行因超时或中断进入 `outcome_unknown`，系统绝不自动重放，仅展示外部核对提示与「确认外部已执行 / 标记未执行」手动结案操作。恢复隔离期内禁用变更与新建批准，但随时保留撤销租约与清除凭证入口。
 - **L2 定时草稿准备**：定时任务已支持 `L2`（准备好草稿并通知批准），并在执行结果证据中记录 `draft_ready_for_approval` 标记；`L3` 全自动外发仍不在界面开放。
 
 ## 当前局限与演进方向
 
-当前阶段的明确待补项在于：第一，虽然多执行器注册表（`codex`、`claude-code`、`research`）、策略关口、GitHub 托管代理、完整工作台界面与 24 小时租约到期提醒已在控制面测试、Python 离线 fixture 测试与前端契约测试中验证通过，但通用 ACP 生态适配器（`gemini-cli`、`qoder-cli`）、真实物理设备上的多执行器实机闭环及通用 NAT 穿透仍有待后续集成验收；第二，Router 目前主要负责单任务归属与串行推进，多子任务 DAG 并行编排仍属规划态。
+当前阶段的明确待补项在于：第一，虽然五类执行器（`codex`、`claude-code`、`gemini-cli`、`qoder-cli`、`research`）、策略关口、GitHub 托管代理、完整工作台界面与 24 小时租约到期提醒已在控制面测试、Python 离线 fixture 测试与前端契约测试中验证通过，但物理设备上的真实在线 Claude Code / Gemini CLI / Qoder CLI 实机闭环与通用 NAT 穿透仍有待后续单独授权验收；第二，Router 目前主要负责单任务归属与串行推进，多子任务 DAG 并行编排仍属规划态。
 
 对标 **OpenAI Codex / Agents Harness**、**Meta Muse** 与 **OpenAI Dots** 实践，后续仍将继续推进以下演进（规划态设计）：
 
-- **一、继续扩充受控沙箱执行器**：在现有 `codex`、`claude-code` 与只读 `research` 适配器基础上，补齐通用 ACP（`gemini-cli`、`qoder-cli`）及受控浏览器与独占桌面自动化执行器。
+- **一、继续扩充受控沙箱执行器**：在现有五类适配契约与通用 ACP 客户端基础上，逐步补齐受控浏览器与独占桌面自动化执行器及其独立验证钩子。
 - **二、控制面分层协作与并行子任务编排（Supervisor + Bounded Fan-out）**：从单一持久 Router 演进为「个人主控秘书 + 有界专职控制器」协作，在严格数量与预算上限下把复杂目标拆分为并行子任务并交由全新上下文的独立审查子 Agent 验收。
 - **三、独立策略审校持续强化**：细化更多外发通道（`http.write`、`message.send`）的服务端租约代理与审计归属记录。
 - **四、通用设备注册与长稳连接守护**：在现有按版本本机确认的授权模型、`/adapters` 能力同步与 24 小时租约到期提醒上，补齐引导式设备注册、本机常驻连接守护与到期自动清理的可观测闭环，并保持「传输重连绝不重放未确认副作用」的核心红线。

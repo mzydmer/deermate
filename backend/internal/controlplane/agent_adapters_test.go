@@ -493,3 +493,100 @@ func TestAgentAdaptersSlice4ReportAndResearchDispatch(t *testing.T) {
 		t.Fatalf("expected capability_mismatch refusal without degrading to research, got %+v", decDenied)
 	}
 }
+
+func TestAgentAdaptersSlice5AllFiveAdaptersReportAndDispatch(t *testing.T) {
+	store := testStore(t)
+	owner := account(t, store, "slice5-owner@example.com", "admin")
+	b := session(t, store, owner)
+	server := testServer(t, store, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+
+	dev := agentDevice{
+		ID: uuid(), Name: "Dev Laptop", Owner: owner.ID,
+		Instance: strings.Repeat("f", 32), Projects: []string{"demo"},
+		LastSeen: time.Now().Unix(), Worker: "reachable", Continuous: "work-orders-v1",
+	}
+	devJSON, _ := json.Marshal(dev)
+	devToken := strings.Repeat("g", 43)
+	if _, err := store.DB.Exec("INSERT INTO deermate_agent_devices VALUES(?,?,?,?)", dev.ID, owner.ID, digest(devToken), string(devJSON)); err != nil {
+		t.Fatal(err)
+	}
+	g := agentGrant{
+		ID: uuid(), Owner: owner.ID, Device: dev.ID, Instance: dev.Instance, Version: 1,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit", "status", "continue", "cancel"}, Duration: "until_revoked", ExpiryPolicy: "finish"},
+	}
+	tx, _ := store.DB.Begin()
+	if err := server.agentSave(tx, g, "fixture"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tx.Commit()
+
+	codingCaps := []string{"code.read", "code.write.worktree", "shell.worktree", "session.resume"}
+	researchM := AdapterManifest{
+		ID: "research", DisplayName: "只读调研", ContractVersion: 1, Kind: "research",
+		Capabilities: []string{"repo.read", "web.read"}, WriteScope: "none",
+		SessionModel: "stateless", Interrupt: "best_effort", OutboundActions: []string{},
+		Evidence: AdapterEvidence{Diff: false, Transcript: "bounded", ValidationHook: false},
+		Runtime:  AdapterRuntime{Binary: nil, MinVersion: nil},
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"adapters": []map[string]any{
+			{"manifest": testAdapterManifest("codex", "Codex", "coding", "worktree", codingCaps), "health": "ready", "detected_version": "0.99.0", "reason": ""},
+			{"manifest": testAdapterManifest("claude-code", "Claude Code", "coding", "worktree", codingCaps), "health": "ready", "detected_version": "2.3.1", "reason": ""},
+			{"manifest": testAdapterManifest("gemini-cli", "Gemini CLI", "coding", "worktree", codingCaps), "health": "ready", "detected_version": "0.25.0", "reason": ""},
+			{"manifest": testAdapterManifest("qoder-cli", "Qoder CLI", "coding", "worktree", codingCaps), "health": "ready", "detected_version": "0.3.2", "reason": ""},
+			{"manifest": researchM, "health": "ready", "detected_version": "", "reason": ""},
+		},
+	})
+	devHeaders := map[string]string{"Authorization": "Bearer " + devToken}
+	requireStatus(t, request(server, browser{}, "POST", "/api/agent-devices/adapters", string(payload), devHeaders), 200)
+
+	for _, id := range []string{"codex", "claude-code", "gemini-cli", "qoder-cli", "research"} {
+		body := `{"enabled":true}`
+		if id == "codex" {
+			body = `{"enabled":true,"is_default":true}`
+		}
+		requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+dev.ID+"/"+id, body, nil), 200)
+	}
+
+	// Prefer gemini-cli in thr-gem, then verify thread continuity keeps gemini-cli.
+	gem1 := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-gem","goal":"fix","capabilities":["code.read","code.write.worktree"],"prefer":"gemini-cli"}`, nil)
+	requireStatus(t, gem1, 200)
+	var dGem1 DispatchDecision
+	_ = json.Unmarshal(gem1.Body.Bytes(), &dGem1)
+	if !dGem1.Admitted || dGem1.Chosen.AdapterID != "gemini-cli" || dGem1.Reason != "preferred" {
+		t.Fatalf("expected gemini-cli preferred, got %+v", dGem1)
+	}
+	gem2 := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-gem","goal":"follow up","capabilities":["code.read"]}`, nil)
+	requireStatus(t, gem2, 200)
+	var dGem2 DispatchDecision
+	_ = json.Unmarshal(gem2.Body.Bytes(), &dGem2)
+	if !dGem2.Admitted || dGem2.Chosen.AdapterID != "gemini-cli" || dGem2.Reason != "current_thread" {
+		t.Fatalf("expected thread continuity to keep gemini-cli, got %+v", dGem2)
+	}
+
+	// Prefer qoder-cli in thr-qod.
+	qod := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-qod","goal":"refactor","capabilities":["code.read","code.write.worktree"],"prefer":"qoder-cli"}`, nil)
+	requireStatus(t, qod, 200)
+	var dQod DispatchDecision
+	_ = json.Unmarshal(qod.Body.Bytes(), &dQod)
+	if !dQod.Admitted || dQod.Chosen.AdapterID != "qoder-cli" || dQod.Reason != "preferred" {
+		t.Fatalf("expected qoder-cli preferred, got %+v", dQod)
+	}
+
+	// Unknown capability is rejected as invalid_request; unsatisfiable known capabilities return capability_mismatch.
+	unk := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-unk","goal":"browse","capabilities":["browser.read"]}`, nil)
+	requireStatus(t, unk, 200)
+	var dUnk DispatchDecision
+	_ = json.Unmarshal(unk.Body.Bytes(), &dUnk)
+	if dUnk.Admitted || dUnk.Reason != "invalid_request" {
+		t.Fatalf("expected invalid_request refusal for unknown capability, got %+v", dUnk)
+	}
+
+	miss := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-miss","goal":"edit and browse","capabilities":["code.write.worktree","web.read"]}`, nil)
+	requireStatus(t, miss, 200)
+	var dMiss DispatchDecision
+	_ = json.Unmarshal(miss.Body.Bytes(), &dMiss)
+	if dMiss.Admitted || dMiss.Reason != "capability_mismatch" {
+		t.Fatalf("expected capability_mismatch refusal, got %+v", dMiss)
+	}
+}
