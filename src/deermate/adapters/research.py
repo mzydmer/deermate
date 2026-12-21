@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import html
 import ipaddress
 import os
@@ -108,9 +109,10 @@ def _open_safe_regular_file(project_root: Path, rel_path: str) -> str:
     except OSError as exc:
         os.close(cur_fd)
         if exc.errno in {
-            getattr(os, "ELOOP", 40),
-            getattr(os, "ENOTDIR", 20),
-            getattr(os, "EACCES", 13),
+            errno.ELOOP,
+            errno.ENOTDIR,
+            errno.EACCES,
+            getattr(errno, "EMLINK", -1),
         }:
             raise PermissionError(f"refused non-regular or symlinked path: {rel_path}") from exc
         raise

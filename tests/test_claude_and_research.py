@@ -313,6 +313,22 @@ def test_research_module_has_zero_subprocess_or_shell_primitives():
     assert RESEARCH_MANIFEST.write_scope == "none"
 
 
+def test_research_maps_platform_eloop_to_permission_error(settings, monkeypatch):
+    import errno as errno_mod
+
+    repo = settings.projects["demo"].root
+    orig_open = os.open
+
+    def fake_open(path, flags, *args, **kwargs):
+        if path == "simulated_link.txt":
+            raise OSError(errno_mod.ELOOP, "Too many levels of symbolic links", path)
+        return orig_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr("deermate.adapters.research.os.open", fake_open)
+    with pytest.raises(PermissionError, match="symlinked"):
+        read_repo_file(repo, "simulated_link.txt")
+
+
 async def test_research_worker_never_creates_worktree_or_runs_shell(
     settings, monkeypatch, tmp_path
 ):
