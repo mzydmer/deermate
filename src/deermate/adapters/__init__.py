@@ -1,4 +1,4 @@
-"""Agent Adapter Contract v1 registry and built-in adapters."""
+"""Normalized DeerMate execution adapter contracts and registry."""
 
 from .base import (
     ADAPTER_ID_PATTERN,
@@ -18,6 +18,7 @@ from .base import (
     AgentAdapter,
     RecordFn,
 )
+from .claude_code import CLAUDE_CODE_MANIFEST, ClaudeCodeAdapter
 from .codex import CODEX_MANIFEST, CodexAdapter
 from .registry import (
     AdapterRegistration,
@@ -26,9 +27,11 @@ from .registry import (
     parse_version,
     probe_binary,
 )
+from .research import RESEARCH_MANIFEST, ResearchAdapter
 
 __all__ = [
     "ADAPTER_ID_PATTERN",
+    "CLAUDE_CODE_MANIFEST",
     "CONTRACT_VERSION",
     "CODEX_MANIFEST",
     "KNOWN_CAPABILITIES",
@@ -37,6 +40,7 @@ __all__ = [
     "KNOWN_KINDS",
     "KNOWN_SESSION_MODELS",
     "KNOWN_WRITE_SCOPES",
+    "RESEARCH_MANIFEST",
     "WRITE_CAPABILITIES",
     "AdapterEvidence",
     "AdapterFactory",
@@ -46,8 +50,10 @@ __all__ = [
     "AdapterRegistry",
     "AdapterRuntime",
     "AgentAdapter",
+    "ClaudeCodeAdapter",
     "CodexAdapter",
     "RecordFn",
+    "ResearchAdapter",
     "default_registry",
     "parse_version",
     "probe_binary",

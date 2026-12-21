@@ -158,17 +158,20 @@ class Worker:
                     task.project_id,
                 )
             project = self.settings.projects[task.project_id]
-            if not task.workspace:
-                workspace = self.settings.state_dir / "workspaces" / task_id
-                base = await prepare(project.root, workspace)
-                task = self.store.update(task_id, workspace=str(workspace), base_commit=base)
-            elif not await asyncio.to_thread(workspace_is_valid, Path(task.workspace)):
-                raise Conflict("saved workspace is missing or was replaced")
+            reg = self.registry.get(task.adapter_id)
+            if reg is None:
+                raise Conflict(f"unknown adapter: {task.adapter_id}")
+            read_only_adapter = reg.manifest.write_scope == "none"
+            if not read_only_adapter:
+                if not task.workspace:
+                    workspace = self.settings.state_dir / "workspaces" / task_id
+                    base = await prepare(project.root, workspace)
+                    task = self.store.update(task_id, workspace=str(workspace), base_commit=base)
+                elif not await asyncio.to_thread(workspace_is_valid, Path(task.workspace)):
+                    raise Conflict("saved workspace is missing or was replaced")
             if self.store.get(task_id).status == State.CANCELLING:
                 self.store.update(task_id, status=State.CANCELLED)
                 return
-            if self.registry.get(task.adapter_id) is None:
-                raise Conflict(f"unknown adapter: {task.adapter_id}")
             adapter = self.registry.create(
                 task.adapter_id,
                 self.settings,
@@ -208,37 +211,59 @@ class Worker:
                         "validation was not started.",
                     }
                     return
-                self.validating.add(task_id)
-                receipt = (
-                    await adapter.validate(project.test_command) if project.test_command else None
-                )
-                patch = await collect(Path(task.workspace), task.base_commit)
+                if read_only_adapter:
+                    receipt = None
+                    patch = None
+                    validation_status = "not_applicable"
+                    acceptance = (
+                        "Read-only research adapter; "
+                        "no workspace edits or validation commands executed."
+                    )
+                else:
+                    self.validating.add(task_id)
+                    receipt = (
+                        await adapter.validate(project.test_command)
+                        if project.test_command
+                        else None
+                    )
+                    patch = await collect(Path(task.workspace), task.base_commit)
+                    validation_status = (
+                        "not_run"
+                        if receipt is None
+                        else "passed"
+                        if receipt["exit_code"] == 0
+                        else "failed"
+                    )
+                    acceptance = "Configured command exit status; not a correctness guarantee."
                 result = {
                     "summary": adapter.summary,
                     "validation": receipt,
-                    "validation_status": "not_run"
-                    if receipt is None
-                    else "passed"
-                    if receipt["exit_code"] == 0
-                    else "failed",
+                    "validation_status": validation_status,
                     "diff": patch,
                     "attempt": task.attempt,
-                    "acceptance": "Configured command exit status; not a correctness guarantee.",
+                    "acceptance": acceptance,
                 }
                 from .work_reports import scope_report
 
                 report = scope_report(task.prompt, adapter.summary)
                 if report:
                     result["work_report"] = report
-                state = (
-                    State.NEEDS_REVIEW
-                    if receipt is None
-                    or adapter.policy_denied
-                    or (report and report["scope"] == "out_of_scope")
-                    else State.COMPLETED
-                    if receipt["exit_code"] == 0
-                    else State.FAILED
-                )
+                if read_only_adapter:
+                    state = (
+                        State.NEEDS_REVIEW
+                        if adapter.policy_denied or (report and report["scope"] == "out_of_scope")
+                        else State.COMPLETED
+                    )
+                else:
+                    state = (
+                        State.NEEDS_REVIEW
+                        if receipt is None
+                        or adapter.policy_denied
+                        or (report and report["scope"] == "out_of_scope")
+                        else State.COMPLETED
+                        if receipt["exit_code"] == 0
+                        else State.FAILED
+                    )
                 # Retain actual evidence while cleanup is pending, without
                 # publishing a success that might later become unconfirmed.
                 self.store.update(task_id, result=result, kind="task.evidence_collected")

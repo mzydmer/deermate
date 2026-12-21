@@ -883,3 +883,90 @@ func (s *Server) agentCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, map[string]any{"authorization": state, "connection": reason, "last_seen_at": d.LastSeen, "worker_observation": d.Worker, "execution_readiness": "not_checked", "task_outcome": "not_checked", "checked_at": time.Now().Unix()})
 }
+
+// notifyExpiringAgentGrants scans active grants entering the <=24h expiry window and delivers
+// a deduplicated `lease_expiring` inbox reminder per (grant_id, expires_at).
+func (s *Server) notifyExpiringAgentGrants(ctx context.Context, now time.Time) int {
+	if s.cfg.RestoreQuarantine || s.Store == nil || s.Store.DB == nil {
+		return 0
+	}
+	rows, err := s.Store.DB.QueryContext(ctx, "SELECT data FROM deermate_agent_grants LIMIT 512")
+	if err != nil {
+		return 0
+	}
+	grants := make([]agentGrant, 0, 16)
+	for rows.Next() {
+		var data string
+		var g agentGrant
+		if rows.Scan(&data) == nil && json.Unmarshal([]byte(data), &g) == nil {
+			grants = append(grants, g)
+		}
+	}
+	rows.Close()
+
+	nowUnix := now.Unix()
+	expiring := make([]agentGrant, 0, len(grants))
+	for _, g := range grants {
+		if grantState(g, nowUnix) == "expiring" && g.Active != nil && g.Active.ExpiresAt != nil {
+			expiring = append(expiring, g)
+		}
+	}
+	if len(expiring) == 0 {
+		return 0
+	}
+
+	devNames := map[string]string{}
+	devRows, err := s.Store.DB.QueryContext(ctx, "SELECT data FROM deermate_agent_devices LIMIT 512")
+	if err == nil {
+		for devRows.Next() {
+			var data string
+			var d agentDevice
+			if devRows.Scan(&data) == nil && json.Unmarshal([]byte(data), &d) == nil && d.ID != "" {
+				devNames[d.ID] = d.Name
+			}
+		}
+		devRows.Close()
+	}
+
+	delivered := 0
+	for _, g := range expiring {
+		exp := *g.Active.ExpiresAt
+		remaining := exp - nowUnix
+		hoursLeft := max(1, int((remaining+3599)/3600))
+		devLabel := strings.TrimSpace(devNames[g.Device])
+		if devLabel == "" {
+			devLabel = strings.TrimSpace(g.Name)
+		}
+		if devLabel == "" {
+			devLabel = g.Device
+		}
+		_, created, err := s.Store.DeliverInboxItem(ctx, InboxDeliverInput{
+			Owner:       g.Owner,
+			SourceKind:  "lease_expiring",
+			SourceRefID: g.ID,
+			DedupeKey:   fmt.Sprintf("lease_expiring:%s:%d", g.ID, exp),
+			Priority:    "normal",
+			Title:       fmt.Sprintf("设备授权即将到期：%s", devLabel),
+			Summary:     fmt.Sprintf("设备 %s 的远端执行授权将在约 %d 小时后到期，到期前可前往执行代理设置续期。", devLabel, hoursLeft),
+			Evidence: map[string]any{
+				"grant_id":          g.ID,
+				"device_id":         g.Device,
+				"device_name":       devLabel,
+				"expires_at":        exp,
+				"remaining_seconds": remaining,
+				"projects":          g.Active.Projects,
+			},
+			SuggestedAction: map[string]any{
+				"kind":      "renew_grant",
+				"grant_id":  g.ID,
+				"device_id": g.Device,
+				"href":      "/workspace?settings=agents",
+			},
+			OccurredAt: now,
+		}, now)
+		if err == nil && created {
+			delivered++
+		}
+	}
+	return delivered
+}

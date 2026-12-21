@@ -105,6 +105,7 @@ class AdapterRegistration:
     manifest: AdapterManifest
     factory: AdapterFactory
     binary_resolver: Callable[[Settings | None], str | None] | None = None
+    health_checker: Callable[[Settings | None], tuple[str, str | None, str] | None] | None = None
 
 
 class AdapterRegistry:
@@ -117,6 +118,9 @@ class AdapterRegistry:
         factory: AdapterFactory,
         *,
         binary_resolver: Callable[[Settings | None], str | None] | None = None,
+        health_checker: (
+            Callable[[Settings | None], tuple[str, str | None, str] | None] | None
+        ) = None,
     ) -> AdapterRegistration:
         validated = (
             manifest
@@ -129,6 +133,7 @@ class AdapterRegistry:
             manifest=validated,
             factory=factory,
             binary_resolver=binary_resolver,
+            health_checker=health_checker,
         )
         self._items[validated.id] = reg
         return reg
@@ -165,6 +170,17 @@ class AdapterRegistry:
         reg = self._items.get(adapter_id)
         if reg is None:
             raise KeyError(adapter_id)
+        if reg.health_checker is not None:
+            override = reg.health_checker(settings)
+            if override is not None:
+                status, detected, reason = override
+                return AdapterHealth(
+                    adapter_id=reg.manifest.id,
+                    status=status,
+                    detected_version=detected,
+                    reason=reason,
+                    manifest=reg.manifest,
+                )
         binary = (
             reg.binary_resolver(settings)
             if reg.binary_resolver is not None
@@ -197,7 +213,25 @@ class AdapterRegistry:
         ]
 
 
+def _check_claude_health(settings: Settings | None) -> tuple[str, str | None, str] | None:
+    if settings is None:
+        return None
+    from ..config import find_forbidden_claude_flag
+
+    forbidden = find_forbidden_claude_flag(settings.claude_command)
+    if forbidden is not None:
+        return (
+            "error",
+            None,
+            f"forbidden permission-bypass flag in claude_command: {forbidden}",
+        )
+    return None
+
+
 def default_registry() -> AdapterRegistry:
+    from .claude_code import CLAUDE_CODE_MANIFEST, ClaudeCodeAdapter
+    from .research import RESEARCH_MANIFEST, ResearchAdapter
+
     registry = AdapterRegistry()
     registry.register(
         CODEX_MANIFEST,
@@ -205,5 +239,18 @@ def default_registry() -> AdapterRegistry:
         binary_resolver=lambda s: (
             s.codex_command[0] if s is not None else CODEX_MANIFEST.runtime.binary
         ),
+    )
+    registry.register(
+        CLAUDE_CODE_MANIFEST,
+        ClaudeCodeAdapter,
+        binary_resolver=lambda s: (
+            s.claude_command[0] if s is not None else CLAUDE_CODE_MANIFEST.runtime.binary
+        ),
+        health_checker=_check_claude_health,
+    )
+    registry.register(
+        RESEARCH_MANIFEST,
+        ResearchAdapter,
+        binary_resolver=lambda _: None,
     )
     return registry

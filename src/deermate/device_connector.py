@@ -250,6 +250,58 @@ def install_snapshot(packet, state, settings):
     private_save(settings.state_dir / "remote-authorizations.json", local_state)
 
 
+def map_adapter_health_items(raw_items: list[dict]) -> list[dict]:
+    mapped: list[dict] = []
+    for item in raw_items[:32]:
+        if not isinstance(item, dict) or not isinstance(item.get("manifest"), dict):
+            continue
+        mapped.append(
+            {
+                "manifest": item["manifest"],
+                "health": str(item.get("status") or "error"),
+                "detected_version": str(item.get("detected_version") or "")[:64],
+                "reason": str(item.get("reason") or "")[:256],
+            }
+        )
+    return mapped
+
+
+async def report_adapters(
+    client: httpx.AsyncClient,
+    local: httpx.AsyncClient,
+    settings,
+    *,
+    local_headers: dict[str, str] | None = None,
+    last_signature: str | None = None,
+    force: bool = True,
+) -> dict | None:
+    headers = (
+        local_headers
+        if local_headers is not None
+        else {"Authorization": "Bearer " + read_token(settings.state_dir / "api.token")}
+    )
+    resp = await local.get("/adapters", headers=headers)
+    if resp.status_code != 200:
+        return None
+    body = resp.json()
+    raw_items = body.get("adapters") if isinstance(body, dict) else None
+    if not isinstance(raw_items, list):
+        return None
+    mapped = map_adapter_health_items(raw_items)
+    if not mapped:
+        return None
+    sig = json.dumps(mapped, sort_keys=True)
+    if not force and sig == last_signature:
+        return {"skipped": True, "signature": sig}
+    post = await client.post("/api/agent-devices/adapters", json={"adapters": mapped})
+    if post.status_code != 200:
+        return None
+    result = post.json()
+    if isinstance(result, dict):
+        result["_signature"] = sig
+    return result
+
+
 async def connect(args):
     path = args.state / "device.json"
     state = private_json(path)
@@ -263,6 +315,8 @@ async def connect(args):
         ) as local,
     ):
         continuous_server = False
+        last_adapter_sig: str | None = None
+        last_adapter_report_at = 0.0
         while True:
             try:
                 state = private_json(path)  # An explicit local approval can arrive while polling.
@@ -286,6 +340,21 @@ async def connect(args):
                             continuous_protocol = "work-orders-v1"
                 except (httpx.HTTPError, ValueError, KeyError):
                     pass
+                if worker_status == "reachable":
+                    now_mono = asyncio.get_running_loop().time()
+                    try:
+                        reported = await report_adapters(
+                            client,
+                            local,
+                            settings,
+                            last_signature=last_adapter_sig,
+                            force=(now_mono - last_adapter_report_at) >= 60.0,
+                        )
+                        if isinstance(reported, dict) and reported.get("_signature"):
+                            last_adapter_sig = str(reported["_signature"])
+                            last_adapter_report_at = now_mono
+                    except (httpx.HTTPError, ValueError, KeyError, OSError):
+                        pass
                 observation = {"worker_status": worker_status}
                 if continuous_server:
                     observation["continuous_protocol"] = continuous_protocol

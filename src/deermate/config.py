@@ -26,10 +26,33 @@ class Project(BaseModel):
         return value
 
 
+FORBIDDEN_CLAUDE_FLAGS = (
+    "--dangerously-skip-permissions",
+    "--allow-dangerously-skip-permissions",
+    "--yolo",
+)
+
+
+def find_forbidden_claude_flag(argv: list[str] | tuple[str, ...]) -> str | None:
+    for idx, raw in enumerate(argv):
+        token = str(raw).strip()
+        lowered = token.lower()
+        for flag in FORBIDDEN_CLAUDE_FLAGS:
+            if lowered == flag or lowered.startswith(f"{flag}="):
+                return flag
+        if lowered in {"bypasspermissions", "--permission-mode=bypasspermissions"}:
+            return "bypassPermissions"
+        if lowered == "--permission-mode" and idx + 1 < len(argv):
+            if str(argv[idx + 1]).strip().lower() == "bypasspermissions":
+                return "bypassPermissions"
+    return None
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     state_dir: Path = Path(".deermate")
     codex_command: list[str] = Field(default_factory=lambda: ["codex", "app-server"])
+    claude_command: list[str] = Field(default_factory=lambda: ["claude"])
     model: str | None = None
     task_timeout_seconds: int = Field(default=1800, ge=5, le=7200)
     test_timeout_seconds: int = Field(default=120, ge=1, le=1800)
@@ -48,6 +71,16 @@ class Settings(BaseModel):
             raise ValueError("codex_command must be a non-empty argv array")
         return value
 
+    @field_validator("claude_command")
+    @classmethod
+    def valid_claude(cls, value: list[str]) -> list[str]:
+        if not value or any(not x or "\0" in x for x in value):
+            raise ValueError("claude_command must be a non-empty argv array")
+        forbidden = find_forbidden_claude_flag(value)
+        if forbidden is not None:
+            raise ValueError(f"claude_command must not contain bypass flag: {forbidden}")
+        return value
+
     @field_validator("projects")
     @classmethod
     def have_projects(cls, value: dict[str, Project]) -> dict[str, Project]:
@@ -56,13 +89,16 @@ class Settings(BaseModel):
         return value
 
     def policy(self, project_id: str) -> dict:
-        return {
+        out = {
             "project": self.projects[project_id].model_dump(mode="json"),
             "codex_command": self.codex_command,
             "model": self.model,
             "task_timeout_seconds": self.task_timeout_seconds,
             "test_timeout_seconds": self.test_timeout_seconds,
         }
+        if self.claude_command != ["claude"]:
+            out["claude_command"] = self.claude_command
+        return out
 
 
 def load_settings(path: Path) -> Settings:

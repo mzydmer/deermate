@@ -865,9 +865,10 @@ func (s *Server) pumpTriggers(ctx context.Context, now time.Time) {
 		return
 	}
 
-	// 1. Release due deferred_quiet / snoozed inbox items and expire pending approvals (zero LLM).
+	// 1. Release due deferred_quiet / snoozed inbox items, expire pending approvals, and notify expiring device grants (zero LLM).
 	_, _ = s.Store.ReleaseDueInboxItems(ctx, now)
 	_, _ = s.Store.ExpirePendingPolicyDecisions(ctx, now)
+	_ = s.notifyExpiringAgentGrants(ctx, now)
 
 	// 2. Indexed read-only query for due triggers. Zero write lock if empty.
 	nowUnix := now.Unix()

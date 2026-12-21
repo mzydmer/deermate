@@ -12,7 +12,19 @@ from .models import ContinueTask, SubmitTask
 from .store import digest
 
 SUPPORTED_EXECUTORS = frozenset(
-    {"codex", "claude", "claude-code", "gemini", "qoder", "research"}
+    {
+        "codex",
+        "claude",
+        "claude-code",
+        "claude_code",
+        "gemini",
+        "gemini-cli",
+        "gemini_cli",
+        "qoder",
+        "qoder-cli",
+        "qoder_cli",
+        "research",
+    }
 )
 
 

@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -318,4 +319,177 @@ func TestAgentAdaptersReportManageDispatchAndQuarantine(t *testing.T) {
 	requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+d.ID+"/codex", `{"enabled":false}`, nil), 503)
 	requireStatus(t, request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-1","goal":"blocked","capabilities":["code.read"]}`, nil), 503)
 	requireStatus(t, request(server, browser{}, "POST", internalPath, `{"thread_id":"thr-1","goal":"blocked","capabilities":["code.read"]}`, map[string]string{"Authorization": "Bearer " + validTok}), 503)
+}
+
+func TestAgentGrantLeaseExpiringInboxReminder(t *testing.T) {
+	store := testStore(t)
+	owner := account(t, store, "lease-owner@example.com", "admin")
+	server := testServer(t, store, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+
+	now := time.Unix(1_760_000_000, 0).UTC()
+	dev := agentDevice{
+		ID: uuid(), Name: "Workstation Pro", Owner: owner.ID,
+		Instance: strings.Repeat("b", 32), Projects: []string{"demo"},
+		LastSeen: now.Unix(), Worker: "reachable", Continuous: "work-orders-v1",
+	}
+	devJSON, _ := json.Marshal(dev)
+	if _, err := store.DB.Exec("INSERT INTO deermate_agent_devices VALUES(?,?,?,?)", dev.ID, owner.ID, digest(strings.Repeat("x", 43)), string(devJSON)); err != nil {
+		t.Fatal(err)
+	}
+
+	expSoon := now.Unix() + 6*3600
+	expFar := now.Unix() + 72*3600
+	expPast := now.Unix() - 3600
+	expRevoked := now.Unix() + 2*3600
+
+	saveGrant := func(g agentGrant) {
+		tx, err := store.DB.Begin()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := server.agentSave(tx, g, "fixture"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	soonID := uuid()
+	saveGrant(agentGrant{
+		ID: soonID, Owner: owner.ID, Device: dev.ID, Name: dev.Name, Instance: dev.Instance, Version: 1,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit"}, Duration: "24h", ExpiresAt: &expSoon, ExpiryPolicy: "finish"},
+	})
+	saveGrant(agentGrant{
+		ID: uuid(), Owner: owner.ID, Device: dev.ID, Name: dev.Name, Instance: dev.Instance, Version: 1,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit"}, Duration: "72h", ExpiresAt: &expFar, ExpiryPolicy: "finish"},
+	})
+	saveGrant(agentGrant{
+		ID: uuid(), Owner: owner.ID, Device: dev.ID, Name: dev.Name, Instance: dev.Instance, Version: 1,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit"}, Duration: "1h", ExpiresAt: &expPast, ExpiryPolicy: "finish"},
+	})
+	saveGrant(agentGrant{
+		ID: uuid(), Owner: owner.ID, Device: dev.ID, Name: dev.Name, Instance: dev.Instance, Version: 1, Revoked: true,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit"}, Duration: "2h", ExpiresAt: &expRevoked, ExpiryPolicy: "finish"},
+	})
+
+	ctx := context.Background()
+	// RestoreQuarantine must suppress expiring-lease reminders.
+	server.cfg.RestoreQuarantine = true
+	if n := server.notifyExpiringAgentGrants(ctx, now); n != 0 {
+		t.Fatalf("expected 0 reminders during RestoreQuarantine, got %d", n)
+	}
+	server.cfg.RestoreQuarantine = false
+
+	// Pump twice -> delivers exactly once (deduplicated per grant + expiry window).
+	server.pumpTriggers(ctx, now)
+	server.pumpTriggers(ctx, now.Add(5*time.Minute))
+
+	summary, err := store.InboxSummaryForOwner(owner.ID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.UnreadCount != 1 || len(summary.TopActionable) != 1 {
+		t.Fatalf("expected exactly 1 lease_expiring reminder, got unread=%d items=%+v", summary.UnreadCount, summary.TopActionable)
+	}
+	item := summary.TopActionable[0]
+	if item.SourceKind != "lease_expiring" || item.SourceRefID != soonID {
+		t.Fatalf("unexpected inbox item identity: %+v", item)
+	}
+	if !strings.Contains(item.Title, "Workstation Pro") || item.Evidence["grant_id"] != soonID || item.SuggestedAction["kind"] != "renew_grant" {
+		t.Fatalf("unexpected lease_expiring item payload: %+v", item)
+	}
+
+	// Renewing the grant to a new <=24h window delivers a fresh reminder for the new expiry timestamp.
+	renewedExp := now.Unix() + 12*3600
+	saveGrant(agentGrant{
+		ID: soonID, Owner: owner.ID, Device: dev.ID, Name: dev.Name, Instance: dev.Instance, Version: 2,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit"}, Duration: "12h", ExpiresAt: &renewedExp, ExpiryPolicy: "finish"},
+	})
+	server.pumpTriggers(ctx, now.Add(10*time.Minute))
+	summary2, err := store.InboxSummaryForOwner(owner.ID, now.Add(10*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary2.UnreadCount != 2 {
+		t.Fatalf("expected 2 unread reminders after renewed lease expiry window, got %d", summary2.UnreadCount)
+	}
+}
+
+func TestAgentAdaptersSlice4ReportAndResearchDispatch(t *testing.T) {
+	store := testStore(t)
+	owner := account(t, store, "slice4-owner@example.com", "admin")
+	b := session(t, store, owner)
+	server := testServer(t, store, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+
+	dev := agentDevice{
+		ID: uuid(), Name: "Mac Studio", Owner: owner.ID,
+		Instance: strings.Repeat("c", 32), Projects: []string{"demo"},
+		LastSeen: time.Now().Unix(), Worker: "reachable", Continuous: "work-orders-v1",
+	}
+	devJSON, _ := json.Marshal(dev)
+	devToken := strings.Repeat("e", 43)
+	if _, err := store.DB.Exec("INSERT INTO deermate_agent_devices VALUES(?,?,?,?)", dev.ID, owner.ID, digest(devToken), string(devJSON)); err != nil {
+		t.Fatal(err)
+	}
+	g := agentGrant{
+		ID: uuid(), Owner: owner.ID, Device: dev.ID, Instance: dev.Instance, Version: 1,
+		Active: &agentPolicy{Projects: []string{"demo"}, Operations: []string{"submit", "status", "continue", "cancel"}, Duration: "until_revoked", ExpiryPolicy: "finish"},
+	}
+	tx, _ := store.DB.Begin()
+	if err := server.agentSave(tx, g, "fixture"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tx.Commit()
+
+	codexM := testAdapterManifest("codex", "Codex", "coding", "worktree", []string{"code.read", "code.write.worktree", "shell.worktree", "session.resume"})
+	claudeM := testAdapterManifest("claude-code", "Claude Code", "coding", "worktree", []string{"code.read", "code.write.worktree", "shell.worktree", "session.resume"})
+	researchM := AdapterManifest{
+		ID:              "research",
+		DisplayName:     "只读调研",
+		ContractVersion: 1,
+		Kind:            "research",
+		Capabilities:    []string{"repo.read", "web.read"},
+		WriteScope:      "none",
+		SessionModel:    "stateless",
+		Interrupt:       "best_effort",
+		OutboundActions: []string{},
+		Evidence:        AdapterEvidence{Diff: false, Transcript: "bounded", ValidationHook: false},
+		Runtime:         AdapterRuntime{Binary: nil, MinVersion: nil},
+	}
+
+	payload, _ := json.Marshal(map[string]any{
+		"adapters": []map[string]any{
+			{"manifest": codexM, "health": "ready", "detected_version": "0.99.0", "reason": ""},
+			{"manifest": claudeM, "health": "ready", "detected_version": "2.3.1", "reason": ""},
+			{"manifest": researchM, "health": "ready", "detected_version": "", "reason": ""},
+		},
+	})
+	devHeaders := map[string]string{"Authorization": "Bearer " + devToken}
+	requireStatus(t, request(server, browser{}, "POST", "/api/agent-devices/adapters", string(payload), devHeaders), 200)
+
+	// Enable all three; set research enabled without making it default over codex.
+	requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+dev.ID+"/codex", `{"enabled":true,"is_default":true}`, nil), 200)
+	requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+dev.ID+"/claude-code", `{"enabled":true}`, nil), 200)
+	requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+dev.ID+"/research", `{"enabled":true}`, nil), 200)
+
+	// Dispatch asking for repo.read + web.read admits research cleanly.
+	resDisp := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-res","goal":"inspect docs","capabilities":["repo.read","web.read"]}`, nil)
+	requireStatus(t, resDisp, 200)
+	var decRes DispatchDecision
+	_ = json.Unmarshal(resDisp.Body.Bytes(), &decRes)
+	if !decRes.Admitted || decRes.Chosen.AdapterID != "research" {
+		t.Fatalf("expected research admission for repo.read+web.read, got %+v", decRes)
+	}
+
+	// Disable coding adapters and ask for code.write.worktree -> never degrades to research.
+	requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+dev.ID+"/codex", `{"enabled":false}`, nil), 200)
+	requireStatus(t, request(server, b, "PATCH", "/api/agent-adapters/"+dev.ID+"/claude-code", `{"enabled":false}`, nil), 200)
+	deniedDisp := request(server, b, "POST", "/api/agent-adapters/dispatch", `{"thread_id":"thr-write","goal":"edit","capabilities":["code.write.worktree"]}`, nil)
+	requireStatus(t, deniedDisp, 200)
+	var decDenied DispatchDecision
+	_ = json.Unmarshal(deniedDisp.Body.Bytes(), &decDenied)
+	if decDenied.Admitted || decDenied.Reason != "capability_mismatch" {
+		t.Fatalf("expected capability_mismatch refusal without degrading to research, got %+v", decDenied)
+	}
 }
