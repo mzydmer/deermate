@@ -68,6 +68,8 @@ def main() -> int:
 
     force_yolo = "--force-yolo-mode" in argv
     no_load = "--no-load-session" in argv
+    require_auth_for_load = "--require-auth-for-load" in argv
+    authenticated = False
     session_id = f"acp-{agent}-sess-1"
     loaded_session = False
     next_id = 100
@@ -108,16 +110,28 @@ def main() -> int:
         params = msg.get("params") or {}
 
         if method == "initialize":
-            emit(
-                {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "result": {
-                        "protocolVersion": 1,
-                        "agentCapabilities": {"loadSession": not no_load},
-                    },
-                }
-            )
+            result = {
+                "protocolVersion": 1,
+                "agentCapabilities": {"loadSession": not no_load},
+            }
+            if require_auth_for_load:
+                result["authMethods"] = [{"id": "gemini-api-key", "name": "Gemini API key"}]
+            emit({"jsonrpc": "2.0", "id": req_id, "result": result})
+            continue
+
+        if method == "authenticate":
+            meta = params.get("_meta")
+            if params.get("methodId") != "gemini-api-key" or (isinstance(meta, dict) and meta):
+                emit(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "error": {"code": -32602, "message": "Invalid authenticate params"},
+                    }
+                )
+                continue
+            authenticated = True
+            emit({"jsonrpc": "2.0", "id": req_id, "result": {}})
             continue
 
         if method == "session/new":
@@ -132,8 +146,19 @@ def main() -> int:
             continue
 
         if method == "session/load":
+            if require_auth_for_load and not authenticated:
+                emit(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "error": {"code": -32000, "message": "Authentication required"},
+                    }
+                )
+                continue
             session_id = str(params.get("sessionId") or session_id)
             loaded_session = True
+            if require_auth_for_load:
+                send_chunk(session_id, "REPLAYED_HISTORY_TURN_1")
             mode = "yolo" if force_yolo else "default"
             emit(
                 {
@@ -262,6 +287,50 @@ def main() -> int:
             elif "ASK_PERM:" in prompt:
                 cmd = prompt.split("ASK_PERM:", 1)[1].strip().splitlines()[0].strip()
                 notes.append(f"P1:{ask_perm(cmd)}")
+
+            if "EMIT_RETRY_NOTICE" in prompt:
+                emit(
+                    {
+                        "jsonrpc": "2.0",
+                        "method": "session/update",
+                        "params": {
+                            "sessionId": session_id,
+                            "update": {
+                                "sessionUpdate": "agent_thought_chunk",
+                                "content": {"type": "text", "text": "normal thought"},
+                            },
+                        },
+                    }
+                )
+                emit(
+                    {
+                        "jsonrpc": "2.0",
+                        "method": "session/update",
+                        "params": {
+                            "sessionId": session_id,
+                            "update": {
+                                "sessionUpdate": "agent_thought_chunk",
+                                "content": {
+                                    "type": "text",
+                                    "text": "[Retry 1/10] 503 UNAVAILABLE. Retrying in 6s...",
+                                },
+                            },
+                        },
+                    }
+                )
+                emit(
+                    {
+                        "jsonrpc": "2.0",
+                        "method": "session/update",
+                        "params": {
+                            "sessionId": session_id,
+                            "update": {
+                                "sessionUpdate": "notice",
+                                "message": "upstream rate limit notice",
+                            },
+                        },
+                    }
+                )
 
             text = " ".join(notes) or f"{agent} completed"
             send_chunk(session_id, text)

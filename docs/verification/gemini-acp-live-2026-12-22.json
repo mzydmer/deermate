@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "receipt_id": "gemini-acp-live-2026-12-22",
+  "recorded_at_utc": "2026-12-22T07:30:18Z",
+  "scope": "local_worker_to_real_gemini_cli_acp",
+  "base_commit": "a628c245cc7a79ce37db0023f5906db6dace56cc",
+  "local_fixes_included": [
+    "src/deermate/adapters/profiles/gemini.yaml: env_auth_methods mapping for gemini-api-key and vertex-ai",
+    "src/deermate/adapters/acp.py: ACP authenticate RPC before session/new|session/load (no secret in params)",
+    "src/deermate/adapters/acp.py: drain pre-prompt session/update replay while still guarding current_mode_update",
+    "src/deermate/adapters/acp.py: bounded notice and [Retry ...] agent_thought_chunk event visibility",
+    "src/deermate/adapters/registry.py: PROBE_TIMEOUT_SECONDS raised from 5 to 15"
+  ],
+  "environment": {
+    "adapter_id": "gemini-cli",
+    "command": [
+      "gemini",
+      "--acp",
+      "-m",
+      "gemini-3-flash-preview"
+    ],
+    "detected_version": "0.74.1",
+    "fresh_isolated_home": true,
+    "auth_mode": "env:GEMINI_API_KEY (mapped in child process, not persisted or logged)"
+  },
+  "prior_observations": {
+    "default_auto_model": "hit upstream Google 503 UNAVAILABLE retry loop ([Retry 1/10]...); test pinned -m gemini-3-flash-preview",
+    "session_load_before_fix": "failed on fresh HOME with 'ACP session/load failed: Authentication required' (3.219s)",
+    "version_probe_before_fix": "cold/warm gemini --version observed at 4.070s-4.869s against previous 5s timeout"
+  },
+  "preflight": {
+    "status": "ready",
+    "detected_version": "0.74.1",
+    "probe_elapsed_seconds": 2.693,
+    "login_ok": true,
+    "login_source": "env:GEMINI_API_KEY"
+  },
+  "task_1": {
+    "task_id": "861bc92822cd45708fc126c5661e2ef2",
+    "status": "completed",
+    "session_id": "403ec959-8696-4c1a-b0ff-4dbbc4a17f8b",
+    "turn_id": "acp-turn-4029463410c89b94",
+    "elapsed_seconds": 7.654,
+    "permission_prompts": [
+      {
+        "kind": "command_permission",
+        "tool_name": "edit",
+        "command": "answer.py:     return a - b =>     return a + b",
+        "decision": "allow_once",
+        "elapsed_seconds": 6.239
+      }
+    ],
+    "event_type_counts": {
+      "task.queued": 1,
+      "task.updated": 3,
+      "session.ready": 1,
+      "session.ready.detail": 1,
+      "turn.ready": 1,
+      "turn.ready.detail": 1,
+      "acp.update.detail": 6,
+      "input.required": 1,
+      "input.required.detail": 1,
+      "input.answered": 1,
+      "acp.turn.detail": 1,
+      "task.evidence_collected": 1,
+      "task.finished": 1
+    },
+    "policy_denied_events": [],
+    "validation_status": "passed",
+    "validation_exit_code": 0,
+    "validation_summary": "Ran 1 test in 0.000s OK",
+    "diff": "diff --git a/answer.py b/answer.py\nindex 12ee743..4693ad3 100644\n--- a/answer.py\n+++ b/answer.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n",
+    "base_repo_unchanged": true
+  },
+  "task_2": {
+    "task_id": "6a3a3b5c63a846de906cdab1c50206cd",
+    "parent_task_id": "861bc92822cd45708fc126c5661e2ef2",
+    "conversation_round": 2,
+    "status": "completed",
+    "session_id": "403ec959-8696-4c1a-b0ff-4dbbc4a17f8b",
+    "session_id_preserved": true,
+    "turn_id": "acp-turn-b7c207d72d814816",
+    "elapsed_seconds": 5.434,
+    "permission_prompts": [],
+    "event_type_counts": {
+      "task.continued": 1,
+      "task.updated": 2,
+      "session.ready": 1,
+      "session.ready.detail": 1,
+      "turn.ready": 1,
+      "turn.ready.detail": 1,
+      "acp.update.detail": 2,
+      "acp.turn.detail": 1,
+      "task.evidence_collected": 1,
+      "task.finished": 1
+    },
+    "policy_denied_events": [],
+    "validation_status": "passed",
+    "validation_exit_code": 0,
+    "validation_summary": "Ran 1 test in 0.000s OK",
+    "summary": "The `add(a, b)` function currently returns `a + b`."
+  },
+  "assertions": {
+    "task_1": {
+      "completed": true,
+      "adapter_id_matches": true,
+      "has_session_id": true,
+      "validation_passed": true,
+      "diff_updates_answer_py": true,
+      "diff_does_not_touch_tests": true,
+      "base_repo_unchanged": true
+    },
+    "task_2": {
+      "completed": true,
+      "session_id_preserved": true,
+      "non_empty_summary": true,
+      "confirms_sum": true,
+      "no_history_leak": true
+    }
+  },
+  "passed": true,
+  "boundaries": [
+    "Verified locally inside the cloud dev VM between DeerMate Worker/ACPAdapter and real @google/gemini-cli 0.74.1 (--acp -m gemini-3-flash-preview) with isolated fresh HOME.",
+    "Does not cover Qoder CLI live run, Claude Code live run, default auto-model availability during Google 503 spikes, or remote deermate-device pairing to https://47.79.234.242.",
+    "Local ACP interoperability fixes have not yet been committed, pushed, or redeployed to the hosted production instance."
+  ]
+}

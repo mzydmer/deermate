@@ -256,7 +256,7 @@
     "group": "technical",
     "title": "路由链路、多 Agent 分发与可靠执行",
     "description": "Go 四通道、持久 Router、无工具 Assessor、原生会话续接、发送屏障，以及多专职 Agent 分发与策略审校演进。",
-    "updated": "2026-12-14",
+    "updated": "2026-12-22",
     "status": "Alpha · 含演进设计",
     "sources": [
       "docs/specs/m4-continuous-agent.md",
@@ -283,7 +283,11 @@
       "backend/internal/controlplane/continuous_runtime.go",
       "backend/internal/controlplane/continuous_sources.go",
       "backend/internal/controlplane/continuous_store_concurrency_test.go",
-      "docs/change-notes/router-shared-sqlite-writer-2026-11-16.md"
+      "docs/change-notes/router-shared-sqlite-writer-2026-11-16.md",
+      "src/deermate/adapters/acp.py",
+      "src/deermate/adapters/registry.py",
+      "src/deermate/adapters/profiles/gemini.yaml",
+      "docs/verification/gemini-acp-live-2026-12-22.json"
     ]
   },
   {
@@ -405,11 +409,12 @@
     "group": "changelog",
     "title": "变更日志",
     "description": "查看产品变化、启用条件和交付范围。",
-    "updated": "2026-12-14",
+    "updated": "2026-12-22",
     "status": "持续更新",
     "sources": [
       "docs/EVOLUTION.md",
       "docs/STATUS.md",
+      "docs/verification/gemini-acp-live-2026-12-22.json",
       "docs/verification/continuous-cloud-2026-11-04.json",
       "docs/verification/product-documentation-cloud-2026-11-04.json",
       "docs/verification/default-secretary-memory-cloud-2026-11-04.json",

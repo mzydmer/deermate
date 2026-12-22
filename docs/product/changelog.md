@@ -2,6 +2,8 @@
 
 ## 待发布
 
+- 修复真实 `gemini --acp`（`0.74.1`）实跑发现的 4 项协议互通问题并完成云端开发 VM 端到端实跑验收：按对端公告的 `authMethods` 在 `session/new` / `session/load` 前发送不含密钥明文的 ACP `authenticate` 请求（避免全新环境续接时报 `Authentication required`）；在发送新一轮提示词前排空 `session/load` 触发的历史回放消息（仍保留模式安全检查，防止污染本轮摘要）；补充有界 `notice` 与 `[Retry ...]` 重试通知事件（不落盘普通思考流）；将执行器版本探测超时从 `5s` 放宽至 `15s`（避免 Node.js CLI 冷启动误判超时）。前序 `a628c24` 已部署至 `https://47.79.234.242`；本次 `gemini --acp` 互通修复已完成本地 Worker 双轮实跑验收与离线单测，尚未提交推送或重部署，`claude-code`、`qoder-cli` 在线实跑与跨公网设备配对仍待单独验收。
+
 - 落地 P2 切片 5「通用 ACP 适配器、Gemini CLI 与 Qoder CLI 接入及 SPEC 正式登记」：新增基于 JSON-RPC 2.0 stdio 的通用 ACP 客户端适配器及零依赖 YAML 配置解析，随包内置 `gemini.yaml`（`gemini-cli`）与 `qoder.yaml`（`qoder-cli`）两份执行器配置；实现工作树文件代理（严格拦截目录穿越、符号链接逃逸、`.git` 读写及只读项目写入）、禁用客户端 `terminal/*` 能力、硬拒绝 `--yolo`/`-y`/`--approval-mode yolo`/`bypassPermissions` 等绕过参数及运行期 yolo 模式切换、单次任务内精确命令 `allow_session`（始终向对端回传 `allow_once` 绝不写永久授权）、基于 `session/load` 的会话续接及仅探测存在性不读取明文的登录检查，并在 `SPEC.md` 正式登记 `FR-P2-01`–`FR-P2-10` 与 `AC-P2-01`–`AC-P2-11`；本项仅完成本地离线测试 fixture 与 Go/Python 全量单测验证，尚未连接真实在线物理 CLI 实跑或部署至云端实例。
 
 - 落地 P2 切片 4「Claude Code 官方流式接入、只读调研沙箱与租约到期提醒」：新增基于官方 `claude -p --output-format stream-json --input-format stream-json` 的原生 Claude Code 适配器（硬禁止 `--dangerously-skip-permissions`/`--allow-dangerously-skip-permissions`/`--yolo`/`bypassPermissions`，只读项目自动切入 `plan` 模式并拒绝修改/命令执行，可写项目内嵌 `Bash` 按单次任务内精确命令 `allow_session` / `allow_once` / `deny` 三态审批与 worktree Diff/验证回执）、零子进程/零 worktree 的**只读调研（`research`）**适配器（`write_scope="none"`、跳过 `git worktree` 创建与 Shell 验证、支持防路径穿越/`O_NOFOLLOW`/防敏感文件与防 SSRF 公开网页抓取且外源内容包入 `untrusted_reference` 隔离标签）、设备连接器 `/adapters` 探测能力与健康状态自动上报控制面，以及 Go 控制面 24 小时授权租约到期提醒（`lease_expiring` 站内收件箱去重提示）；本项仅完成本地离线测试 double 验证，未部署到云端实例且暂未接入真实在线物理 Claude/Gemini CLI 实跑。

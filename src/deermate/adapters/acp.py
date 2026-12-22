@@ -66,6 +66,7 @@ _SECRET_ENV_EXACT = frozenset({"CLAUDECODE", "JWT_SECRET", "SESSION_SECRET", "BO
 class ACPLoginCheck(BaseModel):
     model_config = ConfigDict(extra="forbid")
     env_vars: list[str] = Field(default_factory=list)
+    env_auth_methods: dict[str, str] = Field(default_factory=dict)
     credential_paths: list[str] = Field(default_factory=list)
 
 
@@ -515,9 +516,25 @@ class ACPAdapter:
             )
             raise RpcError(f"ACP agent entered forbidden bypass mode: {mode_id}")
 
+    async def _drain_pre_prompt_events(self) -> None:
+        while True:
+            try:
+                msg = self.events.get_nowait()
+            except asyncio.QueueEmpty:
+                return
+            if msg.get("_deermate_eof"):
+                await self.events.put(msg)
+                return
+            if msg.get("method") == "session/update":
+                params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+                update = params.get("update") if isinstance(params.get("update"), dict) else params
+                if str(update.get("sessionUpdate") or "") == "current_mode_update":
+                    await self._guard_mode(_extract_mode_id(update))
+
     @telemetry.observed("acp.session.open")
     async def start(self) -> None:
         argv = self._resolve_argv()
+        child_env = sanitize_acp_env(self.profile)
         self.process = await asyncio.create_subprocess_exec(
             *argv,
             cwd=self.task.workspace,
@@ -526,7 +543,7 @@ class ACPAdapter:
             stderr=asyncio.subprocess.PIPE,
             limit=2 * 1024 * 1024,
             start_new_session=True,
-            env=sanitize_acp_env(self.profile),
+            env=child_env,
         )
         self.reader = asyncio.create_task(self._read_stdout())
         self.stderr_reader = asyncio.create_task(self._read_stderr())
@@ -547,6 +564,21 @@ class ACPAdapter:
         self.agent_capabilities = caps if isinstance(caps, dict) else {}
         if init_result.get("authenticated") is False or init_result.get("authRequired") is True:
             raise RpcError(f"{self.manifest.display_name} requires local authentication")
+
+        auth_methods = init_result.get("authMethods")
+        advertised_auth_ids = (
+            {
+                m["id"]
+                for m in auth_methods
+                if isinstance(m, dict) and isinstance(m.get("id"), str)
+            }
+            if isinstance(auth_methods, list)
+            else set()
+        )
+        for env_var, method_id in self.profile.login_check.env_auth_methods.items():
+            if child_env.get(env_var) and method_id in advertised_auth_ids:
+                await self._rpc_request("authenticate", {"methodId": method_id})
+                break
 
         if self.session_id:
             if not self.agent_capabilities.get("loadSession"):
@@ -569,6 +601,7 @@ class ACPAdapter:
                 raise RpcError("ACP session/new did not return a valid sessionId")
             self.session_id = sid.strip()
 
+        await self._drain_pre_prompt_events()
         await self.record("session.ready", {"session_id": self.session_id})
         telemetry.current_attributes({"deermate.native_session_id": self.session_id})
         self.turn_id = f"acp-turn-{secrets.token_hex(8)}"
@@ -771,6 +804,28 @@ class ACPAdapter:
             if text:
                 self._summary_chunks.append(text)
                 self.summary = "".join(self._summary_chunks)[:SUMMARY_LIMIT]
+            return
+        if kind == "notice":
+            content = update.get("content")
+            text = ""
+            if isinstance(content, dict) and isinstance(content.get("text"), str):
+                text = content["text"]
+            elif isinstance(content, str):
+                text = content
+            elif isinstance(update.get("message"), str):
+                text = update["message"]
+            if text:
+                await self.record("acp.update", {"kind": "notice", "text": text[:1000]})
+            return
+        if kind == "agent_thought_chunk":
+            content = update.get("content")
+            text = ""
+            if isinstance(content, dict) and isinstance(content.get("text"), str):
+                text = content["text"]
+            elif isinstance(content, str):
+                text = content
+            if text.lstrip().startswith("[Retry "):
+                await self.record("acp.update", {"kind": "retry_notice", "text": text[:1000]})
             return
         if kind == "current_mode_update":
             await self._guard_mode(_extract_mode_id(update))

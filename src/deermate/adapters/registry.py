@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from ..models import Task
 
 VERSION_SEARCH = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
+PROBE_TIMEOUT_SECONDS = 15
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:
@@ -43,7 +44,7 @@ def _default_runner(command: list[str]) -> tuple[int, str]:
             command,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=PROBE_TIMEOUT_SECONDS,
             shell=False,
         )
         output = (completed.stdout or "").strip() or (completed.stderr or "").strip()

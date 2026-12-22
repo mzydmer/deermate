@@ -29,6 +29,9 @@ login_check:
   env_vars:
     - GEMINI_API_KEY
     - GOOGLE_API_KEY
+  env_auth_methods:
+    GEMINI_API_KEY: gemini-api-key
+    GOOGLE_API_KEY: vertex-ai
   credential_paths:
     - ~/.gemini/oauth_creds.json
     - ~/.gemini/google_accounts.json

@@ -58,16 +58,16 @@ Worker 侧清理原生进程时仅操作自身创建的进程组，并先保存�
 
 ## 当前已落地的多执行器接入与独立审校链路
 
-在 Go 控制面与工作台中，多执行器与外发审校的底层契约及管理界面已分切片接入（仍处于本地合成验收阶段，真实外网发布需后续独立集成验收）：
+在 Go 控制面与工作台中，多执行器与外发审校的底层契约及管理界面已分切片接入并部署至托管实例（`a628c24`）；真实在线适配器的端到端验收已率先完成本地 Worker 对 `gemini-cli`（`gemini --acp` `0.74.1`）的双轮实跑闭环，其余真实 CLI 与跨公网配对仍待单独集成验收：
 
-- **受控多 Agent 适配器协议与按设备管理**：控制面与本地 Worker 均已注册并接入五类契约适配器——`codex`、`claude-code`（原生官方 `claude -p --output-format stream-json --input-format stream-json` 流式协议，三重硬禁止所有 `--yolo`/`--dangerously-skip-permissions`/`bypassPermissions` 绕过参数）、共用通用 ACP JSON-RPC 2.0 适配器的 **`gemini-cli`** 与 **`qoder-cli`**（通过配置驱动，文件代理严格限制在任务 worktree 内、禁用 `terminal/*`、硬拒绝 bypass/yolo 启动参数与运行期模式切换、`allow_session` 仅在任务内复用且始终向对端回传 `allow_once`、登录检查只看环境变量与凭据文件存在性不读明文），以及只读调研 **`research`**（`write_scope="none"`，零 `subprocess`/Shell、零 worktree 创建、基于 `O_NOFOLLOW` 拒绝目录穿越/符号链接/`.git`/敏感文件、防 SSRF 公开网页抓取并将外源内容隔离在 `untrusted_reference` 标签内）；`deermate-device` 连接器自动探测并上报本机 `/adapters` 清单与健康度至 `POST /api/agent-devices/adapters`，控制面按能力标签做确定性准入、缺失能力回退以及「对话输入框执行方菜单」切换（任务卡片仅保留「停止」），并在设备授权进入 24 小时到期窗口时由 `pumpTriggers` 推送去重的 `lease_expiring` 站内收件箱续期提醒。
+- **受控多 Agent 适配器协议与按设备管理**：控制面与本地 Worker 均已注册并接入五类契约适配器——`codex`、`claude-code`（原生官方 `claude -p --output-format stream-json --input-format stream-json` 流式协议，三重硬禁止所有 `--yolo`/`--dangerously-skip-permissions`/`bypassPermissions` 绕过参数）、共用通用 ACP JSON-RPC 2.0 适配器的 **`gemini-cli`** 与 **`qoder-cli`**（通过配置驱动，文件代理严格限制在任务 worktree 内、禁用 `terminal/*`、硬拒绝 bypass/yolo 启动参数与运行期模式切换、`allow_session` 仅在任务内复用且始终向对端回传 `allow_once`、登录检查只看环境变量与凭据文件存在性不读明文、按对端 `authMethods` 执行无密文 `authenticate` 并在新一轮提示前排空 `session/load` 历史回放通知、记录有界 `notice` 与 `[Retry ...]` 重试通知且二进制版本探测超时为 `15s`），以及只读调研 **`research`**（`write_scope="none"`，零 `subprocess`/Shell、零 worktree 创建、基于 `O_NOFOLLOW` 拒绝目录穿越/符号链接/`.git`/敏感文件、防 SSRF 公开网页抓取并将外源内容隔离在 `untrusted_reference` 标签内）；`deermate-device` 连接器自动探测并上报本机 `/adapters` 清单与健康度至 `POST /api/agent-devices/adapters`，控制面按能力标签做确定性准入、缺失能力回退以及「对话输入框执行方菜单」切换（任务卡片仅保留「停止」），并在设备授权进入 24 小时到期窗口时由 `pumpTriggers` 推送去重的 `lease_expiring` 站内收件箱续期提醒。
 - **独立 Go 策略审校与外发租约**：所有 `vcs.push_branch`、`vcs.open_pr`、`vcs.comment` 等外发意图统一先进入 Go 控制面进行结构化规范化、不可信内容隔离与定制规则（仅开放 `L0`–`L2`）判断；开启独立审校模型后，审校器只可收紧限制、绝不放宽硬拒绝边界。GitHub 凭证全程仅托管于控制面并按租约注入代理。
 - **收件箱与工作详情审批闭环**：待批准外发操作置顶呈现在收件箱「待你批准」分组、对话输入区上方与任务详情抽屉中；若外发执行因超时或中断进入 `outcome_unknown`，系统绝不自动重放，仅展示外部核对提示与「确认外部已执行 / 标记未执行」手动结案操作。恢复隔离期内禁用变更与新建批准，但随时保留撤销租约与清除凭证入口。
 - **L2 定时草稿准备**：定时任务已支持 `L2`（准备好草稿并通知批准），并在执行结果证据中记录 `draft_ready_for_approval` 标记；`L3` 全自动外发仍不在界面开放。
 
 ## 当前局限与演进方向
 
-当前阶段的明确待补项在于：第一，虽然五类执行器（`codex`、`claude-code`、`gemini-cli`、`qoder-cli`、`research`）、策略关口、GitHub 托管代理、完整工作台界面与 24 小时租约到期提醒已在控制面测试、Python 离线 fixture 测试与前端契约测试中验证通过，但物理设备上的真实在线 Claude Code / Gemini CLI / Qoder CLI 实机闭环与通用 NAT 穿透仍有待后续单独授权验收；第二，Router 目前主要负责单任务归属与串行推进，多子任务 DAG 并行编排仍属规划态。
+当前阶段的明确待补项在于：第一，五类执行器（`codex`、`claude-code`、`gemini-cli`、`qoder-cli`、`research`）、策略关口、GitHub 托管代理、完整工作台界面与 24 小时租约到期提醒均已通过控制面测试、Python 离线 fixture 测试与前端契约测试，且 `gemini --acp`（`0.74.1`）已在隔离空 `HOME` 下完成本地 Worker 双轮实跑收据（`authenticate`、`edit` 权限 `allow_once`、worktree diff、`unittest` 校验及 `session/load` 历史隔离续接），但真实在线 `claude-code` / `qoder-cli` 实跑、云端到物理设备的 `deermate-device` 配对以及通用 NAT 穿透仍有待后续单独授权验收；第二，Router 目前主要负责单任务归属与串行推进，多子任务 DAG 并行编排仍属规划态。
 
 对标 **OpenAI Codex / Agents Harness**、**Meta Muse** 与 **OpenAI Dots** 实践，后续仍将继续推进以下演进（规划态设计）：
 
@@ -78,4 +78,4 @@ Worker 侧清理原生进程时仅操作自身创建的进程组，并先保存�
 
 ## 证据边界
 
-现有离线验收覆盖真实 Go 控制面、固定 Gateway、MCP/SSH 与离线执行器的同根两轮、重启原操作核对与独立验证，36+6 首批 Router 离线对照实验，以及 Go 多执行器准入与独立策略审校单测、Python 适配器/策略测试与前端契约测试；真实云端到家庭 Mac 的三轮 Codex 对话链路亦保留历史收据。但上述证据不代表多执行器并行编排、通用 NAT 穿透或除 Codex 外的真实远端物理设备实跑已全部完成线上验收。详细对照数据与评估口径见 [研究问题与评估方法](./evaluation.md)，定时与主动触达设计见 [定时任务提醒与主动提醒演进](./proactive-scheduling.md)。
+现有验收覆盖真实 Go 控制面、固定 Gateway、MCP/SSH 与离线执行器的同根两轮、重启原操作核对与独立验证，36+6 首批 Router 离线对照实验，Go 多执行器准入与独立策略审校单测、Python 适配器/策略测试与前端契约测试，云端开发 VM 内本地 Worker 与真实 `gemini --acp`（`0.74.1`，`-m gemini-3-flash-preview`）双轮端到端实跑收据，以及真实云端到家庭 Mac 的历史三轮 Codex 对话链路收据。但上述证据不代表多执行器并行编排、通用 NAT 穿透、默认 `auto` 模型在 Google `503` 波动下的可用性，或除 Codex / 本地 `gemini --acp` 外的真实远端物理设备实跑已全部完成线上验收。详细对照数据与评估口径见 [研究问题与评估方法](./evaluation.md)，定时与主动触达设计见 [定时任务提醒与主动提醒演进](./proactive-scheduling.md)。

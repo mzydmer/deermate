@@ -431,3 +431,55 @@ async def test_acp_permissions_decision9_cancel_and_crash_semantics(settings):
         assert "exited before stopReason" in (done_crash.error or "")
     finally:
         await worker.close()
+
+
+async def test_acp_authenticate_session_load_history_drain_and_retry_notices(
+    settings, monkeypatch
+):
+    from deermate.adapters.registry import PROBE_TIMEOUT_SECONDS
+
+    assert PROBE_TIMEOUT_SECONDS >= 15
+    assert GEMINI_PROFILE.login_check.env_auth_methods.get("GEMINI_API_KEY") == "gemini-api-key"
+
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-local-test-key")
+    cfg = _acp_settings(settings, gemini_extra=["--require-auth-for-load"])
+    worker = Worker(cfg)
+    await worker.start()
+    try:
+        t1, _ = worker.store.submit(
+            SubmitTask(
+                project_id="demo",
+                prompt="EMIT_RETRY_NOTICE",
+                idempotency_key="acp-auth-1",
+                adapter_id="gemini-cli",
+            ),
+            cfg.policy("demo"),
+        )
+        done1 = await _wait_for(worker, t1.task_id, {State.COMPLETED, State.FAILED})
+        assert done1.status == State.COMPLETED, done1.error
+        updates = [
+            ev["payload"]
+            for ev in worker.store.events(t1.task_id)
+            if ev["type"] == "acp.update.detail"
+        ]
+        assert any(
+            u.get("kind") == "retry_notice" and "[Retry 1/10]" in str(u.get("text"))
+            for u in updates
+        )
+        assert any(
+            u.get("kind") == "notice" and "rate limit" in str(u.get("text")) for u in updates
+        )
+        assert all("normal thought" not in str(u) for u in updates)
+
+        t2, _ = worker.store.continue_task(
+            done1.task_id,
+            ContinueTask(message="follow up", idempotency_key="acp-auth-2"),
+            cfg.policy("demo"),
+        )
+        done2 = await _wait_for(worker, t2.task_id, {State.COMPLETED, State.FAILED})
+        assert done2.status == State.COMPLETED, done2.error
+        assert done2.session_id == done1.session_id
+        assert f"LOADED:{done1.session_id}" in (done2.result["summary"] or "")
+        assert "REPLAYED_HISTORY_TURN_1" not in (done2.result["summary"] or "")
+    finally:
+        await worker.close()
