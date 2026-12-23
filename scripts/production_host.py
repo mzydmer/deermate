@@ -241,6 +241,84 @@ def verify_running(project, current, images):
             require(any(m.get("Name") == name for m in data["Mounts"]), "Unexpected data mount")
 
 
+def _image_repository(ref):
+    name = ref.split("@", 1)[0]
+    tail = name.rsplit("/", 1)[-1]
+    if ":" in tail:
+        return name.rsplit(":", 1)[0]
+    return name
+
+
+def cleanup_old_images(active_images, previous_images=None):
+    keep_refs = set(active_images.values())
+    managed_repos = {_image_repository(ref) for ref in keep_refs}
+    if previous_images:
+        managed_repos.update(_image_repository(ref) for ref in previous_images.values())
+
+    sorted_keep = sorted(keep_refs)
+    raw_keep_ids = run(
+        "docker", "image", "inspect", "--format", "{{.Id}}", *sorted_keep, capture=True
+    )
+    keep_id_lines = [line.strip() for line in raw_keep_ids.splitlines() if line.strip()]
+    if len(keep_id_lines) != len(sorted_keep):
+        print(
+            "Warning: skipping old image cleanup because active image IDs could not be verified",
+            flush=True,
+        )
+        return []
+    keep_ids = set(keep_id_lines)
+
+    rows = run(
+        "docker",
+        "image",
+        "ls",
+        "--digests",
+        "--no-trunc",
+        "--format",
+        "{{.ID}}\t{{.Repository}}\t{{.Tag}}\t{{.Digest}}",
+        capture=True,
+    )
+    seen = set()
+    targets = []
+    for line in rows.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t")
+        if len(parts) != 4:
+            continue
+        image_id, repo, tag, digest = parts
+        if repo not in managed_repos or image_id in keep_ids:
+            continue
+        if tag and tag != "<none>":
+            ref = f"{repo}:{tag}"
+        elif digest and digest != "<none>":
+            ref = f"{repo}@{digest}"
+        else:
+            ref = image_id
+        if ref in keep_refs or ref in seen:
+            continue
+        seen.add(ref)
+        targets.append(ref)
+
+    removed = []
+    failed = []
+    for ref in targets:
+        try:
+            run("docker", "image", "rm", ref)
+            removed.append(ref)
+        except (subprocess.CalledProcessError, OSError) as error:
+            failed.append((ref, str(error)))
+
+    if removed:
+        print(
+            f"Removed {len(removed)} unused DeerMate image(s): {', '.join(removed)}",
+            flush=True,
+        )
+    for ref, error in failed:
+        print(f"Warning: could not remove old image {ref}: {error}", flush=True)
+    return removed
+
+
 def deploy(deploy_id, payload, origin, *, confirm):
     marker = f"{deploy_id}/{payload['revision']}"
     current = config("--env-file", ".env", "-f", "compose.yaml")
@@ -350,6 +428,10 @@ def deploy(deploy_id, payload, origin, *, confirm):
     wait_healthy(edge, marker)
     journal.unlink()
     print(f"Release {marker} is serving with data volume {new_home}", flush=True)
+    try:
+        cleanup_old_images(payload["images"], previous_images=old_images)
+    except (subprocess.CalledProcessError, OSError) as error:
+        print(f"Warning: old image cleanup failed: {error}", flush=True)
 
 
 def main():
