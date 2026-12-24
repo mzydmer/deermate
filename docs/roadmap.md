@@ -252,3 +252,15 @@ Scope and evidence: [observability spec](specs/vendor-neutral-observability.md) 
 ## Public self-hosted Alpha release · Issue #7
 
 Public prerelease v0.1.0-alpha.1 maps to Worker0.1.0a1 and source `b9f20fb75162a51102ecc53b0f9cee20d2e30aee`. [Release contract](specs/public-alpha-release.md) and [actual publication receipt](verification/public-alpha-release-2026-11-17.json) record exact-source 13-job CI, the original main candidate, Linux startup, public asset checksums and fresh-venv installation. Published at UTC 2026-11-17T00:46:52Z; final review and body-link repair acceptance are tracked in [PR20](https://github.com/mzydmer/deermate/pull/20) / [Issue #7](https://github.com/mzydmer/deermate/issues/7). No public OCI images or hosted production deployment.
+
+## 交给 Mate + 事项（P3 前置 · 2026-12-24）
+
+范围见 [p3-mate-delegation-items.md](specs/p3-mate-delegation-items.md) 与 [SPEC.md](SPEC.md)（`FR-DL-01`–`12`、`AC-DL-01`–`14`）。
+
+- [x] 切片 1：Go 交办单、顺序步骤、五态收敛、<=3 题追问默认、确定性准入与幂等确认、单次停止与失败恢复（本地提交 `1a1320b`）。
+- [x] 切片 2：统一 `GET /api/me/attention-queue` 队列、Mate 实时看板首页、左右分栏交办单、右侧抽屉（`事项 / 查看过程`）、`⌘K` 命令面板与快捷键说明、5 秒撤销窗口与无单键批准（本地提交 `0c898cd`）。
+- [x] 切片 3：纯函数默认继续门禁、免打扰暂停与结束后从头重新计时、改选保留旧快照、技术决策/代码改动双交付模板与 DeerMate 独立验证口径（本地提交 `fa37237`）。
+- [x] 切片 4：主导航改名重排（`首页 / 事项 / 对话 / 提醒 / 关于你`，设置改标 `执行环境`）、产品文档与 SPEC 同步、全量离线单测与 144/144 五宽双主题合成浏览器合同验收（仅本地，未推送）。
+- [ ] 推送至 `origin/main` 并核对远端 CI。
+- [ ] 真实模型/在线设备多步交办端到端实跑验收与托管实例部署。
+- [ ] P3 多 Agent 并行扇出与结果互审（独立里程碑，当前仍仅顺序步骤）。

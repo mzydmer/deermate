@@ -772,7 +772,7 @@ export const messages = {
       "临时对话还没创建成功。再点一次会核对同一个对话。",
       "Creation is unconfirmed. Retry to reconcile the same conversation.",
     ],
-  "workspace-assistant.assistant.e7461b": ["助手", "Assistant"],
+  "workspace-assistant.assistant.e7461b": ["首页", "Home"],
   "workspace-assistant.here.is.where.we.left.off..4a808a": [
     "上次的事，可以从这里接着来。",
     "Here is where we left off.",
@@ -1031,7 +1031,7 @@ export const messages = {
   "workspace-work.execution.ended.8ff0e7": ["执行已结束", "Execution ended"],
   "workspace-work.failed.caa6d3": ["执行失败", "Failed"],
   "workspace-work.stopped.6bcb7f": ["已停止", "Stopped"],
-  "workspace-work.my.work.1e404f": ["我的工作", "My work"],
+  "workspace-work.my.work.1e404f": ["事项", "Items"],
   "workspace-work.replies.needed.progress.and.results.in.one.place.0679c2": [
     "哪些等你答复，哪些有了结果，都在这里。",
     "Replies needed, progress and results in one place.",
@@ -1082,10 +1082,10 @@ export const messages = {
     "说说你的目标。一起把下一步变清楚。",
     "Share a goal. We’ll work out the next step together.",
   ],
-  "workspace-nav-chat-list.assistant.e7461b": ["助手", "Assistant"],
-  "workspace-nav-chat-list.my.work.1e404f": ["我的工作", "My work"],
+  "workspace-nav-chat-list.assistant.e7461b": ["首页", "Home"],
+  "workspace-nav-chat-list.my.work.1e404f": ["事项", "Items"],
   "workspace-nav-chat-list.about.you.38ca3c": ["关于你", "About you"],
-  "workspace-nav-chat-list.all.chats.fdb146": ["全部对话", "All chats"],
+  "workspace-nav-chat-list.all.chats.fdb146": ["对话", "Chats"],
   "workspace-nav-chat-list.tools.and.capabilities.fb0340": [
     "工具与能力",
     "Tools and capabilities",
@@ -1707,7 +1707,7 @@ export const messages = {
   "memory.toolbar.clear": ["清空筛选", "Clear search"],
   "memory.editor.editingBadge": ["正在修改", "Editing"],
   "memory.list.edit": ["编辑", "Edit"],
-  "nav.reminders": ["定时与提醒", "Reminders & Schedules"],
+  "nav.reminders": ["提醒", "Reminders"],
   "triggers.page.title": ["定时与提醒", "Reminders & Schedules"],
   "triggers.page.subtitle": [
     "到点提醒你，或到点让助手替你做一遍。",
@@ -1939,7 +1939,7 @@ export const messages = {
   "assistant.home.nextReminder": ["下一条提醒", "Next reminder"],
   "assistant.home.newReminder": ["新建提醒", "New reminder"],
   "assistant.home.filterReminders": ["到期提醒", "Reminders"],
-  "settings.sections.agents": ["执行 Agent", "Execution agents"],
+  "settings.sections.agents": ["执行环境", "Execution environments"],
   "settings.sections.policy": ["对外规则", "Outbound rules"],
   "triggers.form.autonomyL2": [
     "准备好草稿并通知我批准（确认后才外发）",

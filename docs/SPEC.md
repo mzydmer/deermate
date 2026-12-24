@@ -1,6 +1,6 @@
 # DeerMate 基础规格
 
-文档版本：0.5（P2 切片 1–5 离线完成，待实机 CLI 验收与云端发布）。更新：2026-12-21。本文记录产品行为与验收基线；当前交付状态以 [STATUS.md](STATUS.md) 为准，历史变化见 [EVOLUTION.md](EVOLUTION.md)。
+文档版本：0.6（P3 前置「交给 Mate + 事项」切片 1–4 本地离线实现完成，待推送、CI 与真机多步验收）。更新：2026-12-24。本文记录产品行为与验收基线；当前交付状态以 [STATUS.md](STATUS.md) 为准，历史变化见 [EVOLUTION.md](EVOLUTION.md)。
 
 需求编号在后续版本保持稳定。编号被替代时保留替代关系，不将旧编号重新分配给另一种功能。状态中的“已实现”只描述实现范围，不意味着已合并、发布或通过生产安全审计。
 
@@ -82,6 +82,18 @@
 | FR-P2-08 | 统一审批流与受管 UI：收件箱置顶 `approval_request`（安静时段不折叠不静默延期）+ 对话/详情审批卡，按设备分页签「执行 Agent」、「对外规则」（仅开放 L0–L2，隐藏 L3）与输入框「执行方」切换菜单 | P2 切片 3 已实现并完成单测、设计门禁与合成浏览器合同验证 |
 | FR-P2-09 | 定时触发器支持 L2「准备好草稿并通知批准」，继续拒绝 L3；`RestoreQuarantine` 冷备隔离期冻结变更与外发但保留撤销租约与清除凭据出口 | P2 切片 2–3 已实现并离线验收 |
 | FR-P2-10 | 设备连接器主动同步本地 `/adapters` 能力与健康状态至 Go 控制面；授权进入 24 小时到期窗口时向收件箱推送去重 `lease_expiring` 提醒 | P2 切片 4 已实现并离线验收 |
+| FR-DL-01 | 首页交代事项后先生成可编辑交办单草稿（含目标、交付形式、顺序步骤、权限、预计时长/调用与假设）；确认前不创建任何执行；临时对话禁止创建事项 | Mate 切片 1 已本地实现并离线验收 |
+| FR-DL-02 | 追问最多一轮、最多 3 题，每题带默认答案并支持一键按默认，与交办单同处一卡 | Mate 切片 1–2 已本地实现并离线验收 |
+| FR-DL-03 | 交办单确认（`confirm`）走 Go `AdmitAgentDispatch` 确定性准入与 `operation_id` 幂等；拒绝时回到草稿并写明原因；默认分工为外部调研 + 本机编码执行环境 | Mate 切片 1–2 已本地实现并离线验收 |
+| FR-DL-04 | 事项聚合交办单、N 个**顺序执行**步骤与交付物；每步保留独立执行方/会话/证据（P3 并行扇出未实现，界面不出现「同时进行」） | Mate 切片 1–2 已本地实现并离线验收 |
+| FR-DL-05 | 用户可见状态严格收敛为 5 个（准备中/进行中/等你处理/已交付/已结束）；工程状态仅作 `needs_you` 下原因并附带操作按钮；停止请求为单次发出，确认前不显示已结束 | Mate 切片 1–2 已本地实现并离线验收 |
+| FR-DL-06 | 单一 `GET /api/me/attention-queue` 聚合 6 类待处理项（拍板/批准/待答/结果未知/失败或停止中/授权快到期），首页「需要你」、事项抽屉与顶栏铃铛同源同步且按截止时间优先排序 | Mate 切片 2 已本地实现并离线验收 |
+| FR-DL-07 | 默认继续仅限 Go 确定性判定合格的决策卡（`choice` + 后续全只读 + 无外发 + 未超预算 + 未点「等我」）；免打扰期间暂停，结束后从头重新计时；默认继续结果标注「未经你确认」且绝不自动采纳 | Mate 切片 3 已本地实现并离线验收 |
+| FR-DL-08 | 技术决策交付模板包含结论、把握程度（高/中/低）、理由、分级来源（`external` 强制标 `untrusted_reference` 与「仅供参考」）、分歧/未知与下一步（含下周提醒、已采纳、再改改） | Mate 切片 3 已本地实现并离线验收 |
+| FR-DL-09 | 代码改动交付模板包含变更摘要/文件列表/可折叠 diff、DeerMate 独立验证（不采信执行方自述）及待批准外发入口；「再改改」新建带 `parent_item_id` 的草稿且保留原事项 | Mate 切片 3 已本地实现并离线验收 |
+| FR-DL-10 | 失败步骤仅列出 Go 准入允许的恢复选项（等设备上线、只读步骤改用云端调研、跳过）；`outcome_unknown` 仅提供核对原结果，绝不自动重放 | Mate 切片 1–2 已本地实现并离线验收 |
+| FR-DL-11 | 默认只显示事项与步骤；仅在 5 种情况露出执行方/设备（授权或需用户选、失败或停止/未知、结果冲突、打开「查看过程」审计视图、用户点名执行方） | Mate 切片 1–2 已本地实现并离线验收 |
+| FR-DL-12 | 人设统一为 **Mate**；首页/导航改为「首页 / 事项 / 对话 / 提醒 / 关于你」，设置中「执行 Agent」改标「执行环境」；外发批准不设单键快捷键并经 5 秒撤销窗口后再发出请求 | Mate 切片 2–4 已本地实现并本地验收 |
 
 ## M1 接口与任务契约
 
@@ -161,6 +173,20 @@
 | AC-P2-09 | 恶意 Issue 注入、伪造回执、重复外发、中断 `outcome_unknown`、冷备冻结与只读越权等对抗场景均离线拦截 | [policy_gate_test.go](../backend/internal/controlplane/policy_gate_test.go)（离线通过） |
 | AC-P2-10 | 受管新页面通过设计门禁、CSS 预算（`1025/1100`）、六态与五宽双主题浏览器合同 | `design_gate.py`、`verify_frontend_contracts.cjs` 144 项（切片 3 已记录通过） |
 | AC-P2-11 | ACP/Claude 出现 bypass/yolo 参数或运行期切换即拒绝；ACP worktree 外文件读写、`.git` 写入与 `terminal/*` 均被拒并审计；`allow_session` 不向对端回传 `allow_always` | [test_acp_adapters.py](../tests/test_acp_adapters.py)、[test_claude_and_research.py](../tests/test_claude_and_research.py)（离线通过） |
+| AC-DL-01 | 首页交代事项先出交办单草稿；确认前不创建执行；临时对话拒绝创建 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDelegationDraftAndBriefRules`（离线通过） |
+| AC-DL-02 | 追问最多一轮、最多 3 题，每题含默认答案并支持一键按默认 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go)、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-03 | 重复点击「就这么办」（同一 `operation_id`）只产生一个事项并走 Go 确定性准入 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDelegationConfirmIdempotencyAndAdmission`（离线通过） |
+| AC-DL-04 | 步骤按顺序执行，界面不出现「同时进行」（并行扇出仍属 P3 规划） | [mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)、[p3-mate-delegation-items.md](specs/p3-mate-delegation-items.md)（离线通过） |
+| AC-DL-05 | 用户可见状态仅 5 个；工程状态仅作 `needs_you` 下原因并带操作按钮；单次停止无重发 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDelegationFiveStatesAndStopSemantics`、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-06 | 首页「需要你」、事项抽屉与顶栏铃铛共用 `GET /api/me/attention-queue`，结束项自动移出 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestAttentionQueueUnifiedAndSorting`、`TestDefaultContinueAndSwitchToBPreservesOldResult`（离线通过） |
+| AC-DL-07 | 合格决策卡展示截止时间（分钟级非秒表）；免打扰暂停并在结束后重计；不合格或「等我」隐藏倒计时 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestQuietHoursPauseAndFullRestart`、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-08 | Go `EvaluateDefaultContinue` 拒绝写入、外发、超预算、「等我」与非决策卡默认继续 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDefaultContinueGateAdversarial`（离线通过） |
+| AC-DL-09 | 默认继续交付显式标注「未经你确认」且绝不自动采纳；改选保留旧结果快照 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDefaultContinueAndSwitchToBPreservesOldResult`、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-10 | 技术决策交付含结论、把握度、理由、来源（外部来源强制 `untrusted_reference` 与「仅供参考」） | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDeliverableTrustAndIndependentVerification`、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-11 | 代码改动交付的验证仅采信 DeerMate 独立重跑，不采信执行方自述 | [delegation_test.go](../backend/internal/controlplane/delegation_test.go) `TestDeliverableTrustAndIndependentVerification`、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-12 | 失败卡仅列出 Go 准入可用恢复选项（等上线、只读调研回退、跳过） | [delegation_test.go](../backend/internal/controlplane/delegation_test.go)、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-13 | `outcome_unknown` 仅提供「核对原结果」，绝不自动重试；批准外发无单键快捷键且经 5 秒撤销窗口 | [mate-model.test.ts](../frontend/overlay/tests/unit/deermate/mate-model.test.ts)、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)（离线通过） |
+| AC-DL-14 | 默认视图隐藏执行方名称，仅 5 种规定场景露出；界面通过设计门禁与 5 宽双主题合成浏览器合同 | [mate-model.test.ts](../frontend/overlay/tests/unit/deermate/mate-model.test.ts)、[mate-surfaces.dom.test.tsx](../frontend/overlay/tests/unit/deermate/mate-surfaces.dom.test.tsx)、[design_gate.py](../scripts/design_gate.py)、[verify_frontend_contracts.cjs](../scripts/verify_frontend_contracts.cjs)（本地待本轮复核汇总；真实模型多步未跑） |
 
 上述文件是证据入口，不表示每项已覆盖所有边界。当前跑过哪些命令、对应哪个代码版本，以 [STATUS.md](STATUS.md) 为准。
 

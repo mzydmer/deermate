@@ -894,9 +894,9 @@ export function MateWorkItemsSection({
     <Card
       as="section"
       data-testid="mate-work-items-section"
-      className="grid min-w-0 gap-4"
+      className="grid min-w-0 grid-cols-1 gap-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <Heading level={2}>{dmCopy(zh, "mate.work.itemsTitle")}</Heading>
         <SegmentedControl
           label={dmCopy(zh, "mate.work.itemsTitle")}

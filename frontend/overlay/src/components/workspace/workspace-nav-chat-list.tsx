@@ -2,7 +2,6 @@
 
 import {
   Blocks,
-  Bot,
   CalendarClock,
   LayoutDashboard,
   ListChecks,
@@ -37,6 +36,11 @@ export function WorkspaceNavChatList() {
       icon: ListChecks,
     },
     {
+      href: "/workspace/chats",
+      title: dmCopy(zh, "workspace-nav-chat-list.all.chats.fdb146"),
+      icon: MessagesSquare,
+    },
+    {
       href: "/workspace/scheduled-tasks",
       title: dmCopy(zh, "nav.reminders"),
       icon: CalendarClock,
@@ -45,11 +49,6 @@ export function WorkspaceNavChatList() {
       href: "/workspace/memory",
       title: dmCopy(zh, "workspace-nav-chat-list.about.you.38ca3c"),
       icon: UserRound,
-    },
-    {
-      href: "/workspace/chats",
-      title: dmCopy(zh, "workspace-nav-chat-list.all.chats.fdb146"),
-      icon: MessagesSquare,
     },
   ];
   return (
@@ -89,11 +88,6 @@ export function WorkspaceAdvancedNav() {
         "workspace-nav-chat-list.tools.and.capabilities.fb0340",
       ),
       icon: Blocks,
-    },
-    {
-      href: "/workspace/agents",
-      title: dmCopy(zh, "workspace-nav-chat-list.agent.settings.38da81"),
-      icon: Bot,
     },
   ];
   return (
