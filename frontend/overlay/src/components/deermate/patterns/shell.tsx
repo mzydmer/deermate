@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Moon, Settings, Sun } from "lucide-react";
+import { BookOpen, Keyboard, Moon, Search, Settings, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sideba
 import { useI18n } from "@/core/i18n/hooks";
 
 import { dmCopy } from "../i18n/copy";
-import { Button, IconButton, Spinner, Text } from "../ui";
+import { Button, IconButton, Kbd, Spinner, Text } from "../ui";
 import { cn } from "../ui/utils";
 import { WorkspaceInboxControl } from "../workspace-inbox";
 
@@ -68,7 +68,25 @@ export function HeaderActions({
 
   return (
     <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        type="button"
+        data-testid="topbar-palette-button"
+        aria-label={dmCopy(zh, "mate.palette.openLabel")}
+        onClick={() => window.dispatchEvent(new CustomEvent("deermate:open-palette"))}
+        className="hidden min-[960px]:inline-flex gap-2"
+      >
+        <Search className="size-3.5" aria-hidden="true" />
+        <Kbd>⌘K</Kbd>
+      </Button>
       <WorkspaceInboxControl zh={zh} />
+      <IconButton
+        label={dmCopy(zh, "mate.shortcuts.title")}
+        icon={<Keyboard className="size-4" />}
+        className="hidden min-[960px]:inline-flex"
+        onClick={() => window.dispatchEvent(new CustomEvent("deermate:open-shortcuts"))}
+      />
       <Button
         variant="ghost"
         size="sm"

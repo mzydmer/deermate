@@ -20,6 +20,21 @@ export type Variant =
   | "violet";
 type Definition = { variant: Variant; labelKey: string; icon: LucideIcon };
 export const statusMap: Record<string, Record<string, Definition>> = {
+  mate: {
+    preparing: { variant: "default", labelKey: "mate.preparing", icon: Clock3 },
+    running: { variant: "info", labelKey: "mate.running", icon: LoaderCircle },
+    needs_you: {
+      variant: "warning",
+      labelKey: "mate.needs_you",
+      icon: AlertTriangle,
+    },
+    delivered: {
+      variant: "success",
+      labelKey: "mate.delivered",
+      icon: CheckCircle2,
+    },
+    ended: { variant: "default", labelKey: "mate.ended", icon: Circle },
+  },
   continuous: {
     enabled: { variant: "info", labelKey: "enabled", icon: CheckCircle2 },
     disabled: { variant: "default", labelKey: "disabled", icon: Ban },
@@ -358,4 +373,9 @@ export const statusCopy = {
   expired: ["已过期", "Expired"],
   offline: ["连接中断", "Disconnected"],
   reachable: ["可达", "Reachable"],
+  "mate.preparing": ["准备中", "Preparing"],
+  "mate.running": ["进行中", "In progress"],
+  "mate.needs_you": ["等你处理", "Needs you"],
+  "mate.delivered": ["已交付", "Delivered"],
+  "mate.ended": ["已结束", "Ended"],
 } as const;

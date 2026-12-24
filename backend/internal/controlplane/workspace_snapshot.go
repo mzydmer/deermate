@@ -172,10 +172,20 @@ func (s *Server) workspaceSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	inboxSummary, _ := s.Store.InboxSummaryForOwner(owner, now)
 	upcomingTriggers, _ := s.Store.UpcomingTriggersForOwner(owner, 3)
+	attentionSummary := AttentionSummary{
+		QuietModeActive:    inboxSummary.QuietModeActive,
+		NextQuietReleaseAt: inboxSummary.NextQuietReleaseAt,
+	}
+	if sessionOf(r).User.Role == "admin" {
+		if _, sum, _, qErr := s.buildAttentionQueue(r.Context(), owner, now); qErr == nil {
+			attentionSummary = sum
+		}
+	}
 	respond(w, 200, map[string]any{
 		"profile":           profile,
 		"items":             items,
 		"inbox_summary":     inboxSummary,
+		"attention_summary": attentionSummary,
 		"upcoming_triggers": upcomingTriggers,
 		"checked_at":        now.Unix(),
 		"timezone":          profile.Timezone,

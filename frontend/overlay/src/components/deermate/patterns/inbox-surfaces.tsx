@@ -12,6 +12,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { dmCopy, dmFormat, type CopyKey } from "../i18n/copy";
+import type { AttentionQueueItem } from "../mate/model";
 import type { PolicyDecision } from "../policy/model";
 import { type ProactiveInboxItem } from "../triggers/model";
 import { formatRelativeFire } from "../triggers/schedule";
@@ -191,6 +192,7 @@ export function InboxDrawer({
   onTabChange,
   items,
   pendingDecisions = [],
+  attentionItems = [],
   quarantined = false,
   decisionBusyId = null,
   decisionError = "",
@@ -214,6 +216,7 @@ export function InboxDrawer({
   onTabChange: (t: InboxTab) => void;
   items: ProactiveInboxItem[];
   pendingDecisions?: PolicyDecision[];
+  attentionItems?: AttentionQueueItem[];
   quarantined?: boolean;
   decisionBusyId?: string | null;
   decisionError?: string;
@@ -243,6 +246,18 @@ export function InboxDrawer({
   const pendingVisible = React.useMemo(
     () => (tab === "actionable" ? pendingDecisions : []),
     [pendingDecisions, tab],
+  );
+  const mateAttentionVisible = React.useMemo(
+    () =>
+      tab === "actionable"
+        ? attentionItems.filter(
+            (q) =>
+              q.kind !== "approve" &&
+              q.kind !== "lease_expiring" &&
+              !(q.kind === "outcome_unknown" && q.policy_decision),
+          )
+        : [],
+    [attentionItems, tab],
   );
   const approvalOpIds = React.useMemo(
     () => new Set(pendingVisible.map((d) => d.operation_id)),
@@ -309,7 +324,9 @@ export function InboxDrawer({
             <Skeleton className="h-28 w-full" />
             <Skeleton className="h-28 w-full" />
           </div>
-        ) : pendingVisible.length === 0 && visibleItems.length === 0 ? (
+        ) : pendingVisible.length === 0 &&
+          mateAttentionVisible.length === 0 &&
+          visibleItems.length === 0 ? (
           !error && (
             <div className="grid gap-2 rounded-ds-lg border border-dashed border-hairline p-5 text-center">
               <Text as="p" size="sm" tone="ink" className="font-medium">
@@ -329,6 +346,54 @@ export function InboxDrawer({
           )
         ) : (
           <div className="grid gap-4">
+            {mateAttentionVisible.length > 0 && (
+              <section
+                data-testid="inbox-mate-attention-section"
+                className="grid gap-2.5"
+              >
+                <Text size="caption" tone="ink" className="font-medium">
+                  {dmCopy(zh, "mate.board.col.needsYou")} (
+                  {mateAttentionVisible.length})
+                </Text>
+                {mateAttentionVisible.map((q) => (
+                  <Card
+                    key={q.id}
+                    variant="compact"
+                    className="grid gap-1.5 bg-canvas p-3.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="warning">
+                        {dmCopy(
+                          zh,
+                          q.kind === "decide"
+                            ? "mate.reason.decide"
+                            : q.kind === "step_failed"
+                              ? "mate.reason.step_failed"
+                              : q.kind === "stop_requested"
+                                ? "mate.reason.stop_requested"
+                                : q.kind === "outcome_unknown"
+                                  ? "mate.reason.outcome_unknown"
+                                  : "mate.reason.answer",
+                        )}
+                      </Badge>
+                    </div>
+                    <Text as="p" size="sm" tone="ink" className="font-medium">
+                      {q.item_title ?? q.title}
+                    </Text>
+                    <Text as="p" size="caption" tone="body">
+                      {q.summary}
+                    </Text>
+                    <div className="pt-1">
+                      <Button size="sm" variant="secondary" asChild>
+                        <Link href="/workspace" onClick={() => onOpenChange(false)}>
+                          {dmCopy(zh, "mate.board.open")}
+                        </Link>
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </section>
+            )}
             {pendingVisible.length > 0 && (
               <section
                 data-testid="inbox-approvals-section"

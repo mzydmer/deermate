@@ -12,6 +12,7 @@ func (s *Server) delegationRoutes() {
 	// Read endpoints allow signed-in owner/member inspection; mutations require admin/device owner via workAccess.
 	s.mux.HandleFunc("GET /api/me/items", s.protected(false, s.delegationItemsList))
 	s.mux.HandleFunc("GET /api/me/items/{id}", s.protected(false, s.delegationItemGet))
+	s.mux.HandleFunc("GET /api/me/attention-queue", s.protected(false, s.attentionQueueList))
 
 	s.mux.HandleFunc("POST /api/me/items/draft", s.protected(true, s.delegationDraftCreate))
 	s.mux.HandleFunc("PATCH /api/me/items/{id}/brief", s.protected(true, s.delegationBriefPatch))

@@ -1,20 +1,20 @@
 "use client";
 
-import { useQueries } from "@tanstack/react-query";
-import { ListChecks } from "lucide-react";
-import { Search } from "lucide-react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ListChecks, Search } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { dmCopy } from "@/components/deermate/i18n/copy";
-import { ErrorBanner, SectionHeader } from "@/components/deermate/ui";
 import {
   Button,
   Card,
+  ErrorBanner,
   Heading,
   Input,
   InputGroup,
   RelativeTime,
+  SectionHeader,
   SegmentedControl,
   Skeleton,
   StatusBadge,
@@ -26,6 +26,9 @@ import { useI18n } from "@/core/i18n/hooks";
 import { useThreads } from "@/core/threads/hooks";
 
 import { ContinuousSecretary } from "./continuous-secretary";
+import { mateAPI, type DelegationItem } from "./mate/model";
+import { MateWorkItemsSection } from "./patterns/mate-board-surfaces";
+import { MateDetailDrawer } from "./patterns/mate-detail-drawer";
 import { WorkEmptyOnboarding } from "./patterns/onboarding-surfaces";
 import { AppShell } from "./patterns/shell";
 import { TaskDetail, type DeskTask } from "./task-detail";
@@ -35,10 +38,65 @@ export function WorkspaceWork() {
   const { user } = useAuth();
   const { locale } = useI18n();
   const zh = locale === "zh-CN";
+  const qc = useQueryClient();
+  const owner = user?.id ?? "";
+  const isAdmin = user?.system_role === "admin";
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<DeskTask | null>(null);
+  const [selectedItem, setSelectedItem] = useState<DelegationItem | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
+
+  const itemsQuery = useQuery({
+    queryKey: ["deermate", "items", owner],
+    queryFn: () => mateAPI.listItems(owner),
+    enabled: Boolean(owner),
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    retry: 1,
+  });
+
+  const invalidateAll = () => {
+    void qc.invalidateQueries({ queryKey: ["deermate", "items", owner] });
+    void qc.invalidateQueries({
+      queryKey: ["deermate", "attention-queue", owner],
+    });
+    void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
+    void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
+  };
+
+  const stopMutation = useMutation({
+    mutationFn: (itemId: string) =>
+      mateAPI.stopItem(owner, itemId, { operation_id: `stp_${itemId}` }),
+    onSuccess: (res) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+    },
+  });
+
+  const recoverMutation = useMutation({
+    mutationFn: (args: {
+      itemId: string;
+      stepId: string;
+      action:
+        | "wait_device"
+        | "fallback_research"
+        | "skip_step"
+        | "reconcile_done"
+        | "reconcile_retry";
+    }) =>
+      mateAPI.recoverStep(owner, args.itemId, args.stepId, {
+        action: args.action,
+        operation_id: `rec_${args.stepId}_${args.action}`,
+      }),
+    onSuccess: (res) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+    },
+  });
+
   const threads = useThreads({
     limit: 20,
     sortBy: "updated_at",
@@ -77,6 +135,10 @@ export function WorkspaceWork() {
             : ["completed", "cancelled"].includes(task.status)),
     );
   if (!user) return null;
+  const currentDrawerItem =
+    itemsQuery.data?.items.find((i) => i.id === selectedItem?.id) ??
+    selectedItem;
+
   return (
     <AppShell data-testid="desk assistant">
       <WorkspaceHeader
@@ -92,9 +154,7 @@ export function WorkspaceWork() {
             {dmCopy(zh, "workspace-work.my.work.1e404f")}
           </Heading>
           <Button asChild variant="primary">
-            <Link href="/workspace/chats/new">
-              {dmCopy(zh, "common.newtopic")}
-            </Link>
+            <Link href="/workspace">{dmCopy(zh, "mate.composer.label")}</Link>
           </Button>
         </div>
         <Text as="p" tone="muted" className="">
@@ -103,10 +163,23 @@ export function WorkspaceWork() {
             "workspace-work.replies.needed.progress.and.results.in.one.place.0679c2",
           )}
         </Text>
+
+        <MateWorkItemsSection
+          zh={zh}
+          items={itemsQuery.data?.items ?? []}
+          loading={itemsQuery.isLoading}
+          error={itemsQuery.isError ? dmCopy(zh, "mate.board.error") : ""}
+          onRetry={() => void itemsQuery.refetch()}
+          onOpenItem={(it) => {
+            setSelectedItem(it);
+            setDrawerOpen(true);
+          }}
+        />
+
         <ContinuousSecretary
           userId={user.id}
           zh={zh}
-          canRun={user.system_role === "admin"}
+          canRun={isAdmin}
           workOnly
         />
         <Card
@@ -200,7 +273,7 @@ export function WorkspaceWork() {
             !visible.length && (
               <WorkEmptyOnboarding
                 zh={zh}
-                isAdmin={user.system_role === "admin"}
+                isAdmin={isAdmin}
                 isFiltered={
                   tasks.length > 0 ||
                   search.trim().length > 0 ||
@@ -271,6 +344,18 @@ export function WorkspaceWork() {
           </Text>
         </Card>
       </main>
+      <MateDetailDrawer
+        zh={zh}
+        item={currentDrawerItem}
+        open={drawerOpen}
+        canMutate={isAdmin}
+        busy={stopMutation.isPending || recoverMutation.isPending}
+        onOpenChange={setDrawerOpen}
+        onStop={(id) => stopMutation.mutate(id)}
+        onRecoverStep={(itemId, stepId, action) =>
+          recoverMutation.mutate({ itemId, stepId, action })
+        }
+      />
       <TaskDetail
         task={selected}
         onClose={() => setSelected(null)}

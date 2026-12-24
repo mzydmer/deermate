@@ -6,7 +6,9 @@ import * as React from "react";
 import { useAuth } from "@/core/auth/AuthProvider";
 
 import { dmCopy } from "./i18n/copy";
+import { mateAPI } from "./mate/model";
 import { InboxDrawer, InboxTopBarButton } from "./patterns/inbox-surfaces";
+import { formatMateCountTitle } from "./patterns/mate-detail-drawer";
 import {
   decisionNeedsUserAction,
   policyAPI,
@@ -25,12 +27,31 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
   );
   const [decisionError, setDecisionError] = React.useState("");
 
+  function invalidateUnifiedQueues() {
+    void qc.invalidateQueries({ queryKey: ["deermate", "attention-queue", owner] });
+    void qc.invalidateQueries({ queryKey: ["deermate", "items", owner] });
+    void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
+    void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
+    void qc.invalidateQueries({ queryKey: ["workspace-snapshot", owner] });
+  }
+
   const inboxQuery = useQuery({
     queryKey: ["deermate", "inbox", owner, tab],
     queryFn: () => triggersAPI.inboxList(owner, tab),
     enabled: Boolean(owner),
     staleTime: 30_000,
     refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+
+  const attentionQuery = useQuery({
+    queryKey: ["deermate", "attention-queue", owner],
+    queryFn: () => mateAPI.listAttentionQueue(owner),
+    enabled: Boolean(owner),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: false,
@@ -68,10 +89,7 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
       id: string;
       action: "read" | "done" | "dismiss" | "snooze_2h" | "snooze_tomorrow";
     }) => triggersAPI.inboxAction(owner, id, action),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
-      void qc.invalidateQueries({ queryKey: ["deermate", "workspace-snapshot"] });
-    },
+    onSuccess: invalidateUnifiedQueues,
   });
 
   const decideApprovalMutation = useMutation({
@@ -90,10 +108,7 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
         issue_lease_only: leaseOnly,
       }),
     onMutate: () => setDecisionError(""),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
-      void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
-    },
+    onSuccess: invalidateUnifiedQueues,
     onError: () => setDecisionError(dmCopy(zh, "approval.actionError")),
   });
 
@@ -110,19 +125,28 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
         expected_revision: decision.revision,
       }),
     onMutate: () => setDecisionError(""),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
-      void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
-    },
+    onSuccess: invalidateUnifiedQueues,
     onError: () => setDecisionError(dmCopy(zh, "approval.actionError")),
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => triggersAPI.inboxMarkAllRead(owner),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
-    },
+    onSuccess: invalidateUnifiedQueues,
   });
+
+  const badgeCount = Math.max(
+    attentionQuery.data?.count ?? 0,
+    inboxQuery.data?.unread_count ?? 0,
+  );
+
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    const base = "DeerMate";
+    document.title = formatMateCountTitle(attentionQuery.data?.count ?? 0, base);
+    return () => {
+      document.title = base;
+    };
+  }, [attentionQuery.data?.count]);
 
   if (!owner) return null;
 
@@ -140,8 +164,10 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
     <>
       <InboxTopBarButton
         zh={zh}
-        unreadCount={data?.unread_count ?? 0}
-        quietActive={Boolean(data?.quiet_mode_active)}
+        unreadCount={badgeCount}
+        quietActive={Boolean(
+          Boolean(data?.quiet_mode_active) || Boolean(attentionQuery.data?.quiet_mode_active),
+        )}
         onOpen={() => setOpen(true)}
       />
       <InboxDrawer
@@ -152,14 +178,26 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
         onTabChange={setTab}
         items={data?.items ?? []}
         pendingDecisions={pendingDecisions}
-        quarantined={Boolean(policySettingsQuery.data?.quarantined)}
+        attentionItems={attentionQuery.data?.items ?? []}
+        quarantined={Boolean(
+          Boolean(policySettingsQuery.data?.quarantined) ||
+            Boolean(attentionQuery.data?.quarantined),
+        )}
         decisionBusyId={decisionBusyId}
         decisionError={decisionError}
-        unreadCount={data?.unread_count ?? 0}
+        unreadCount={badgeCount}
         deferredQuietCount={data?.deferred_quiet_count ?? 0}
-        quietModeActive={Boolean(data?.quiet_mode_active)}
-        nextQuietReleaseAt={data?.next_quiet_release_at ?? 0}
-        timezone={prefsQuery.data?.timezone ?? "UTC"}
+        quietModeActive={Boolean(
+          Boolean(data?.quiet_mode_active) || Boolean(attentionQuery.data?.quiet_mode_active),
+        )}
+        nextQuietReleaseAt={
+          (data?.next_quiet_release_at && data.next_quiet_release_at > 0
+            ? data.next_quiet_release_at
+            : attentionQuery.data?.next_quiet_release_at) ?? 0
+        }
+        timezone={
+          prefsQuery.data?.timezone ?? attentionQuery.data?.timezone ?? "UTC"
+        }
         loading={inboxQuery.isLoading}
         error={
           inboxQuery.isError
@@ -168,6 +206,7 @@ export function WorkspaceInboxControl({ zh }: { zh: boolean }) {
         }
         onRetry={() => {
           void inboxQuery.refetch();
+          void attentionQuery.refetch();
           if (isAdmin) void decisionsQuery.refetch();
         }}
         onMarkAllRead={() => markAllMutation.mutate()}
