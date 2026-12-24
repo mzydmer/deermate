@@ -243,6 +243,7 @@ func (s *Server) routes() {
 	s.briefingActionRoutes()
 	s.triggerRoutes()
 	s.proactiveInboxRoutes()
+	s.delegationRoutes()
 	s.mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"status": "ok", "backend": "go"})
 	})

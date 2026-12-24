@@ -160,7 +160,10 @@ func (s *Store) initialize() error {
 	if err = s.initializeAgentAdapters(); err != nil {
 		return err
 	}
-	return s.initializePolicyGate()
+	if err = s.initializePolicyGate(); err != nil {
+		return err
+	}
+	return s.initializeDelegations()
 }
 
 const userColumns = "id,email,coalesce(password_hash,''),system_role,disabled,needs_setup,token_version,oauth_provider"
