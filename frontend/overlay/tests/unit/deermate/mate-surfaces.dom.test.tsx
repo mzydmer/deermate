@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type {
   AttentionQueueItem,
+  DelegationDecision,
   DelegationItem,
 } from "@/components/deermate/mate/model";
 import {
@@ -14,6 +15,11 @@ import {
   MateShortcutsDialog,
 } from "@/components/deermate/patterns/mate-command-palette";
 import { MateSplitDelegation } from "@/components/deermate/patterns/mate-delegation-surfaces";
+import {
+  MateCodeDeliverable,
+  MateDecisionActionCard,
+  MateDecisionDeliverable,
+} from "@/components/deermate/patterns/mate-deliverable-surfaces";
 import { MateDetailDrawer } from "@/components/deermate/patterns/mate-detail-drawer";
 
 rstest.mock("next/link", () => ({
@@ -362,5 +368,270 @@ describe("Mate UI surfaces (Slice 2)", () => {
     );
     fireEvent.click(screen.getByTestId("mate-undo-button"));
     expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders MateDecisionActionCard across eligible countdown, quiet-paused, and held states", () => {
+    const onChoose = rstest.fn();
+    const onHold = rstest.fn();
+    const onUpdateDeadline = rstest.fn();
+    const baseDec: DelegationDecision = {
+      id: "dec_1",
+      item_id: "itm_draft",
+      kind: "choice",
+      title: "选哪个方案？",
+      prompt: "两个方案接近",
+      options: [
+        { key: "A", label: "保持 SQLite", recommended: true },
+        { key: "B", label: "切换 Postgres" },
+      ],
+      recommended_key: "A",
+      allow_default_continue: true,
+      timeout_sec: 1800,
+      deadline_at: Math.floor(Date.now() / 1000) + 1800,
+      quiet_paused: false,
+      user_held: false,
+      state: "pending",
+      revision: 1,
+      created_at: 1800000000,
+      updated_at: 1800000000,
+    };
+
+    const { rerender } = render(
+      <MateDecisionActionCard
+        zh
+        decision={baseDec}
+        timezone="UTC"
+        canMutate
+        quarantined={false}
+        busy={false}
+        onChoose={onChoose}
+        onHold={onHold}
+        onUpdateDeadline={onUpdateDeadline}
+      />,
+    );
+    expect(screen.getByTestId("mate-decision-countdown")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("mate-decision-option-A"));
+    expect(onChoose).toHaveBeenCalledWith("A");
+    fireEvent.click(screen.getByTestId("mate-decision-hold"));
+    expect(onHold).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("mate-decision-extend-2h"));
+    expect(onUpdateDeadline).toHaveBeenCalledWith(7200);
+
+    // Quiet paused -> hides countdown, shows pause note
+    rerender(
+      <MateDecisionActionCard
+        zh
+        decision={{ ...baseDec, quiet_paused: true, deadline_at: 0 }}
+        timezone="UTC"
+        canMutate
+        quarantined={false}
+        busy={false}
+        onChoose={onChoose}
+        onHold={onHold}
+        onUpdateDeadline={onUpdateDeadline}
+      />,
+    );
+    expect(screen.getByTestId("mate-decision-quiet-note")).toBeTruthy();
+    expect(screen.queryByTestId("mate-decision-countdown")).toBeNull();
+
+    // Non-eligible / user-held -> hides countdown and hold/extend buttons
+    rerender(
+      <MateDecisionActionCard
+        zh
+        decision={{
+          ...baseDec,
+          allow_default_continue: false,
+          user_held: true,
+          deadline_at: 0,
+        }}
+        timezone="UTC"
+        canMutate
+        quarantined={false}
+        busy={false}
+        onChoose={onChoose}
+        onHold={onHold}
+        onUpdateDeadline={onUpdateDeadline}
+      />,
+    );
+    expect(screen.getByTestId("mate-decision-no-default")).toBeTruthy();
+    expect(screen.queryByTestId("mate-decision-countdown")).toBeNull();
+    expect(screen.queryByTestId("mate-decision-hold")).toBeNull();
+  });
+
+  it("renders MateDecisionDeliverable with defaulted banner, untrusted external tag, divergences, prior snapshot, and actions", () => {
+    const onSwitchChoice = rstest.fn();
+    const onRemindNextWeek = rstest.fn();
+    const onAdopt = rstest.fn();
+    const onRevise = rstest.fn();
+
+    const item: DelegationItem = {
+      ...sampleDraftItem,
+      brief_status: "admitted",
+      item_state: "delivered",
+      decisions: [
+        {
+          id: "dec_1",
+          item_id: "itm_draft",
+          kind: "choice",
+          title: "选哪个方案？",
+          prompt: "两个方案接近",
+          options: [
+            { key: "A", label: "保持 SQLite", recommended: true },
+            { key: "B", label: "切换 Postgres" },
+          ],
+          recommended_key: "A",
+          allow_default_continue: true,
+          timeout_sec: 1800,
+          deadline_at: 0,
+          quiet_paused: false,
+          user_held: false,
+          state: "defaulted",
+          chosen_key: "A",
+          chosen_by: "timeout_default",
+          revision: 2,
+          created_at: 1800000000,
+          updated_at: 1800000000,
+        },
+      ],
+      delivery: {
+        template: "decision",
+        conclusion: "建议先保留 SQLite WAL",
+        confidence: "medium",
+        reasons: ["单机部署足够", "迁移成本高", "回滚简单"],
+        sources: [
+          {
+            kind: "external",
+            label: "SQLite WAL Docs",
+            url: "https://sqlite.org/wal.html",
+            untrusted_reference: true,
+          },
+          {
+            kind: "repo",
+            label: "store.go",
+            ref: "backend/store.go:10",
+            untrusted_reference: false,
+          },
+        ],
+        divergences: [
+          {
+            summary: "并发写上限估计不一致",
+            agents: ["research", "codex"],
+          },
+        ],
+        unknowns: ["未压测 100 并发写入"],
+        defaulted_without_confirmation: true,
+        defaulted_choice: "A",
+        prior_deliverables: [
+          {
+            version: 1,
+            choice_key: "A",
+            conclusion: "旧版本结论",
+            reasons: ["旧理由"],
+            sources: [],
+            created_at: 1800000000,
+          },
+        ],
+      },
+    };
+
+    render(
+      <MateDecisionDeliverable
+        zh
+        item={item}
+        canMutate
+        busy={false}
+        onSwitchChoice={onSwitchChoice}
+        onRemindNextWeek={onRemindNextWeek}
+        onAdopt={onAdopt}
+        onRevise={onRevise}
+      />,
+    );
+
+    expect(screen.getByTestId("mate-defaulted-banner").textContent).toContain(
+      "未经你确认",
+    );
+    expect(screen.getByTestId("mate-source-external").textContent).toContain(
+      "外部资料，仅供参考",
+    );
+    expect(screen.getByTestId("mate-deliver-divergences").textContent).toContain(
+      "research / codex",
+    );
+
+    fireEvent.click(screen.getByTestId("mate-deliver-switch-choice"));
+    expect(onSwitchChoice).toHaveBeenCalledWith("dec_1", "B");
+
+    fireEvent.click(screen.getByTestId("mate-deliver-remind"));
+    expect(onRemindNextWeek).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("mate-deliver-adopt"));
+    expect(onAdopt).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("mate-deliver-revise"));
+    expect(onRevise).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces independent verification display in MateCodeDeliverable", () => {
+    const onAdopt = rstest.fn();
+    const onRevise = rstest.fn();
+    const baseCodeItem: DelegationItem = {
+      ...sampleDraftItem,
+      template: "code_change",
+      brief_status: "admitted",
+      item_state: "delivered",
+      delivery: {
+        template: "code_change",
+        summary: "补充队列单测",
+        files: [{ path: "backend/queue.go", additions: 12, deletions: 3 }],
+        diff: "+ return nil",
+        validation: {
+          verified_by_deermate: false,
+          status: "passed",
+          command: "go test ./...",
+        },
+      },
+    };
+
+    const { rerender } = render(
+      <MateCodeDeliverable
+        zh
+        item={baseCodeItem}
+        canMutate
+        busy={false}
+        onAdopt={onAdopt}
+        onRevise={onRevise}
+      />,
+    );
+    // Executor self-claim (verified_by_deermate=false) MUST NOT show verified passed.
+    expect(screen.getByTestId("mate-code-validation").textContent).toContain(
+      "尚未完成独立重跑",
+    );
+
+    // Real DeerMate independent verification displays passed badge.
+    rerender(
+      <MateCodeDeliverable
+        zh
+        item={{
+          ...baseCodeItem,
+          delivery: {
+            ...baseCodeItem.delivery,
+            validation: {
+              verified_by_deermate: true,
+              status: "passed",
+              command: "go test ./...",
+              exit_code: 0,
+            },
+          },
+        }}
+        canMutate
+        busy={false}
+        onAdopt={onAdopt}
+        onRevise={onRevise}
+      />,
+    );
+    expect(screen.getByTestId("mate-code-validation").textContent).toContain(
+      "DeerMate 独立重跑通过",
+    );
+    fireEvent.click(screen.getByTestId("mate-code-adopt"));
+    expect(onAdopt).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("mate-code-revise"));
+    expect(onRevise).toHaveBeenCalledTimes(1);
   });
 });

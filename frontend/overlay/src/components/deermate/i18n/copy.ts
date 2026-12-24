@@ -2392,6 +2392,39 @@ export const messages = {
   "mate.work.itemsTitle": ["事项", "Items"],
   "mate.work.itemsEmpty": ["还没有交给 Mate 的事项。", "No Mate items yet."],
   "mate.work.filterAll": ["全部", "All"],
+
+  "mate.decision.heading": ["Mate 需要你定一下", "Mate needs your call"],
+  "mate.decision.recommended": ["建议", "Recommended"],
+  "mate.decision.pickOption": ["选 {key}", "Pick {key}"],
+  "mate.decision.defaultContinue": [
+    "{clock} 前没回复，Mate 先按建议 {choice} 继续（只读）· {remaining}",
+    "If no reply by {clock}, Mate continues with {choice} (read-only) · {remaining}",
+  ],
+  "mate.decision.quietPaused": [
+    "免打扰中，倒计时已暂停；结束后重新计时",
+    "Paused during quiet hours; timer restarts afterward",
+  ],
+  "mate.decision.noDefault": [
+    "不会自动继续，等你拍板",
+    "Will not continue automatically; waiting for you",
+  ],
+  "mate.decision.hold": ["等我", "Wait for me"],
+  "mate.decision.extend30m": ["30 分钟后", "+30m"],
+  "mate.decision.extend2h": ["2 小时后", "+2h"],
+  "mate.deliver.remindNextWeek": ["下周提醒我", "Remind me next week"],
+  "mate.deliver.remindedToast": ["已加入下周提醒", "Reminder scheduled for next week"],
+  "mate.deliver.remindError": ["创建提醒失败，请重试", "Could not create reminder"],
+  "mate.deliver.pendingOutboundHint": [
+    "外发操作需要在上方审批卡点击确认，批准前不会发送。",
+    "Outbound action waits for explicit click approval above before sending.",
+  ],
+  "mate.deliver.noSources": ["暂无记录的来源。", "No recorded sources."],
+  "mate.deliver.unknowns": ["尚待确认", "Open unknowns"],
+  "mate.deliver.priorVersion": ["版本 {version} · 方案 {choice}", "Version {version} · Option {choice}"],
+  "mate.deliver.nextSteps": ["下一步", "Next steps"],
+  "mate.deliver.adoptedTag": ["已采纳", "Adopted"],
+  "mate.deliver.diffEmpty": ["暂无代码 diff 详情。", "No diff excerpt recorded."],
+  "mate.deliver.reviseHint": ["再改改会新建一张草稿，不会覆盖原结果。", "Revise creates a new draft and keeps this result."],
 } as const;
 export type CopyKey = keyof typeof messages;
 export function dmCopy(zh: boolean, key: CopyKey): string {

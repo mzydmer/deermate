@@ -21,6 +21,12 @@ func (s *Server) delegationRoutes() {
 	s.mux.HandleFunc("POST /api/me/items/{id}/stop", s.protected(true, s.delegationItemStop))
 	s.mux.HandleFunc("POST /api/me/items/{id}/confirm-stop", s.protected(true, s.delegationItemConfirmStop))
 	s.mux.HandleFunc("POST /api/me/items/{id}/steps/{stepId}/recover", s.protected(true, s.delegationStepRecover))
+	s.mux.HandleFunc("POST /api/me/items/{id}/decisions/{decId}/choose", s.protected(true, s.delegationDecisionChoose))
+	s.mux.HandleFunc("POST /api/me/items/{id}/decisions/{decId}/hold", s.protected(true, s.delegationDecisionHold))
+	s.mux.HandleFunc("PATCH /api/me/items/{id}/decisions/{decId}/deadline", s.protected(true, s.delegationDecisionDeadline))
+	s.mux.HandleFunc("POST /api/me/items/{id}/adopt", s.protected(true, s.delegationItemAdopt))
+	s.mux.HandleFunc("POST /api/me/items/{id}/unadopt", s.protected(true, s.delegationItemUnadopt))
+	s.mux.HandleFunc("POST /api/me/items/{id}/revise", s.protected(true, s.delegationItemRevise))
 }
 
 func (s *Server) loadDelegationItemByID(q delegationReader, owner, id string) (DelegationItem, error) {
@@ -796,6 +802,12 @@ func (s *Server) delegationItemConfirmStop(w http.ResponseWriter, r *http.Reques
 				item.Steps[i].State = "cancelled"
 			}
 		}
+		if _, err := tx.Exec(
+			"UPDATE deermate_delegation_decisions SET state='cancelled', quiet_paused=0, deadline_at=0, revision=revision+1, updated_at=? WHERE owner=? AND item_id=? AND state='pending'",
+			nowUnix, owner, item.ID,
+		); err != nil {
+			return err
+		}
 		item.ItemState = delegationStateEnded
 		item.NeedsReason = ""
 		if err := saveDelegationItemStateTx(tx, &item, nowUnix); err != nil {
@@ -996,4 +1008,545 @@ func (s *Server) delegationStepRecover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, map[string]any{"item": updated})
+}
+
+func findDecisionIndex(decs []DelegationDecision, decID string) int {
+	for i := range decs {
+		if decs[i].ID == decID {
+			return i
+		}
+	}
+	return -1
+}
+
+func validDecisionOption(opts []DelegationDecisionOption, key string) bool {
+	for _, opt := range opts {
+		if opt.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) delegationDecisionChoose(w http.ResponseWriter, r *http.Request) {
+	if !s.workAccess(w, r) {
+		return
+	}
+	owner := sessionOf(r).User.ID
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	decID := strings.TrimSpace(r.PathValue("decId"))
+	var body struct {
+		ChoiceKey        string `json:"choice_key"`
+		AnswerText       string `json:"answer_text"`
+		OperationID      string `json:"operation_id"`
+		ExpectedRevision int64  `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	choiceKey := strings.TrimSpace(body.ChoiceKey)
+	answerText := safeWorkText(strings.TrimSpace(body.AnswerText), 2000)
+	opID := strings.TrimSpace(body.OperationID)
+	if opID != "" && !workOperationID.MatchString(opID) {
+		fail(w, 422, "invalid_input", "Invalid operation_id")
+		return
+	}
+	reqHash := workHash([]any{"choose", itemID, decID, choiceKey, answerText})
+	var updated DelegationItem
+	nowUnix := time.Now().Unix()
+
+	err := s.Store.workTransaction(r.Context(), func(tx *sql.Tx) error {
+		if opID != "" {
+			if targetID, savedHash, found, err := lookupDelegationOpTx(tx, owner, "choose", opID); err != nil {
+				return err
+			} else if found {
+				if savedHash != reqHash || targetID != itemID {
+					return ErrConflict
+				}
+				loaded, loadErr := s.loadDelegationItemByID(tx, owner, itemID)
+				if loadErr != nil {
+					return loadErr
+				}
+				updated = loaded
+				return nil
+			}
+		}
+		item, err := s.loadDelegationItemByID(tx, owner, itemID)
+		if err != nil {
+			return err
+		}
+		if item.BriefStatus == delegationBriefAbandoned || item.StopConfirmedAt > 0 {
+			return ErrConflict
+		}
+		if body.ExpectedRevision > 0 && item.Revision != body.ExpectedRevision {
+			return ErrConflict
+		}
+		idx := findDecisionIndex(item.Decisions, decID)
+		if idx < 0 {
+			return ErrNotFound
+		}
+		d := &item.Decisions[idx]
+		if d.State == "cancelled" {
+			return ErrConflict
+		}
+		if d.Kind == "choice" {
+			if choiceKey == "" || !validDecisionOption(d.Options, choiceKey) {
+				return ErrCredentials
+			}
+		} else {
+			if choiceKey != "" && len(d.Options) > 0 && !validDecisionOption(d.Options, choiceKey) {
+				return ErrCredentials
+			}
+			if choiceKey == "" && answerText == "" {
+				return ErrCredentials
+			}
+		}
+
+		// Idempotent replay when user already picked the exact same choice.
+		if d.State == "chosen_by_user" && d.ChosenKey == choiceKey && d.AnswerText == answerText {
+			updated = item
+			return nil
+		}
+
+		isSwitch := d.State == "defaulted" || (d.State == "chosen_by_user" && d.ChosenKey != choiceKey)
+		if isSwitch {
+			// Snapshot prior deliverable so switching choices never deletes old evidence (AC-DL-09).
+			if item.Delivery.Conclusion != "" || len(item.Delivery.Reasons) > 0 || len(item.Delivery.Sources) > 0 {
+				prevReasons := make([]string, len(item.Delivery.Reasons))
+				copy(prevReasons, item.Delivery.Reasons)
+				prevSources := make([]DelegationSource, len(item.Delivery.Sources))
+				copy(prevSources, item.Delivery.Sources)
+				item.Delivery.PriorDeliverables = append(item.Delivery.PriorDeliverables, DelegationDeliverableSnapshot{
+					Version:    len(item.Delivery.PriorDeliverables) + 1,
+					ChoiceKey:  d.ChosenKey,
+					Conclusion: item.Delivery.Conclusion,
+					Confidence: item.Delivery.Confidence,
+					Reasons:    prevReasons,
+					Sources:    prevSources,
+					CreatedAt:  nowUnix,
+				})
+			}
+			item.Delivery.DefaultedWithoutConfirmation = false
+			item.Delivery.DefaultedChoice = ""
+			item.Delivery.AdoptedAt = 0
+
+			// Re-queue steps after the decision step (or the final synthesize/last step) without wiping old evidence.
+			resetAny := false
+			afterDecision := d.StepID == ""
+			for i := range item.Steps {
+				st := &item.Steps[i]
+				if afterDecision && st.State != "cancelled" && st.State != "skipped" {
+					if st.Kind == "synthesize" || d.StepID != "" {
+						st.State = "pending"
+						resetAny = true
+						if _, err := tx.Exec(
+							"UPDATE deermate_delegation_steps SET state='pending', revision=revision+1, updated_at=? WHERE owner=? AND id=?",
+							nowUnix, owner, st.ID,
+						); err != nil {
+							return err
+						}
+					}
+				}
+				if d.StepID != "" && st.ID == d.StepID {
+					afterDecision = true
+				}
+			}
+			if !resetAny && len(item.Steps) > 0 {
+				last := &item.Steps[len(item.Steps)-1]
+				if last.State != "cancelled" && last.State != "skipped" {
+					last.State = "pending"
+					if _, err := tx.Exec(
+						"UPDATE deermate_delegation_steps SET state='pending', revision=revision+1, updated_at=? WHERE owner=? AND id=?",
+						nowUnix, owner, last.ID,
+					); err != nil {
+						return err
+					}
+				}
+			}
+		}
+
+		if _, err := tx.Exec(
+			`UPDATE deermate_delegation_decisions
+			 SET state='chosen_by_user', chosen_key=?, chosen_by='user', answer_text=?,
+			     quiet_paused=0, deadline_at=0, revision=revision+1, updated_at=?
+			 WHERE owner=? AND id=?`,
+			choiceKey, answerText, nowUnix, owner, d.ID,
+		); err != nil {
+			return err
+		}
+		if err := advanceSequentialStepsTx(tx, owner, item.ID, nowUnix); err != nil {
+			return err
+		}
+		if opID != "" {
+			if err := recordDelegationOpTx(tx, owner, "choose", opID, item.ID, reqHash, nowUnix); err != nil {
+				return err
+			}
+		}
+		if err := auditTx(tx, owner, "delegation.decision.choose", d.ID); err != nil {
+			return err
+		}
+		if err := saveDelegationItemStateTx(tx, &item, nowUnix); err != nil {
+			return err
+		}
+		loaded, loadErr := s.loadDelegationItemByID(tx, owner, item.ID)
+		if loadErr != nil {
+			return loadErr
+		}
+		if err := saveDelegationItemStateTx(tx, &loaded, nowUnix); err != nil {
+			return err
+		}
+		updated = loaded
+		return nil
+	})
+	if err != nil {
+		workError(w, err)
+		return
+	}
+	respond(w, 200, map[string]any{"item": updated})
+}
+
+func (s *Server) delegationDecisionHold(w http.ResponseWriter, r *http.Request) {
+	if !s.workAccess(w, r) {
+		return
+	}
+	owner := sessionOf(r).User.ID
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	decID := strings.TrimSpace(r.PathValue("decId"))
+	var body struct {
+		ExpectedRevision int64 `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	var updated DelegationItem
+	nowUnix := time.Now().Unix()
+	err := s.Store.workTransaction(r.Context(), func(tx *sql.Tx) error {
+		item, err := s.loadDelegationItemByID(tx, owner, itemID)
+		if err != nil {
+			return err
+		}
+		if body.ExpectedRevision > 0 && item.Revision != body.ExpectedRevision {
+			return ErrConflict
+		}
+		idx := findDecisionIndex(item.Decisions, decID)
+		if idx < 0 {
+			return ErrNotFound
+		}
+		d := item.Decisions[idx]
+		if d.State != "pending" {
+			return ErrConflict
+		}
+		if _, err := tx.Exec(
+			`UPDATE deermate_delegation_decisions
+			 SET user_held=1, allow_default_continue=0, default_disallow_reason='user_held',
+			     deadline_at=0, quiet_paused=0, revision=revision+1, updated_at=?
+			 WHERE owner=? AND id=?`,
+			nowUnix, owner, d.ID,
+		); err != nil {
+			return err
+		}
+		if err := auditTx(tx, owner, "delegation.decision.hold", d.ID); err != nil {
+			return err
+		}
+		loaded, loadErr := s.loadDelegationItemByID(tx, owner, item.ID)
+		if loadErr != nil {
+			return loadErr
+		}
+		if err := saveDelegationItemStateTx(tx, &loaded, nowUnix); err != nil {
+			return err
+		}
+		updated = loaded
+		return nil
+	})
+	if err != nil {
+		workError(w, err)
+		return
+	}
+	respond(w, 200, map[string]any{"item": updated})
+}
+
+func (s *Server) delegationDecisionDeadline(w http.ResponseWriter, r *http.Request) {
+	if !s.workAccess(w, r) {
+		return
+	}
+	owner := sessionOf(r).User.ID
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	decID := strings.TrimSpace(r.PathValue("decId"))
+	var body struct {
+		TimeoutSec       int   `json:"timeout_sec"`
+		ExpectedRevision int64 `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.TimeoutSec < 300 || body.TimeoutSec > 86400 {
+		fail(w, 422, "invalid_input", "timeout_sec must be between 300 and 86400")
+		return
+	}
+	var updated DelegationItem
+	var disallowReason string
+	now := time.Now()
+	nowUnix := now.Unix()
+	err := s.Store.workTransaction(r.Context(), func(tx *sql.Tx) error {
+		item, err := s.loadDelegationItemByID(tx, owner, itemID)
+		if err != nil {
+			return err
+		}
+		if body.ExpectedRevision > 0 && item.Revision != body.ExpectedRevision {
+			return ErrConflict
+		}
+		idx := findDecisionIndex(item.Decisions, decID)
+		if idx < 0 {
+			return ErrNotFound
+		}
+		d := item.Decisions[idx]
+		if d.State != "pending" {
+			return ErrConflict
+		}
+		remaining := collectRemainingSteps(item.Steps)
+		budget := s.delegationDailyRemainingBudget(tx, owner, now)
+		allow, reason := EvaluateDefaultContinue(d.Kind, remaining, item.Brief, budget, d.UserHeld)
+		if !allow {
+			disallowReason = reason
+			_, _ = tx.Exec(
+				`UPDATE deermate_delegation_decisions
+				 SET allow_default_continue=0, default_disallow_reason=?, deadline_at=0, quiet_paused=0, revision=revision+1, updated_at=?
+				 WHERE owner=? AND id=?`,
+				reason, nowUnix, owner, d.ID,
+			)
+			loaded, loadErr := s.loadDelegationItemByID(tx, owner, item.ID)
+			if loadErr == nil {
+				updated = loaded
+			}
+			return nil
+		}
+		prefs, prefErr := readNotificationPrefs(tx, owner)
+		if prefErr != nil {
+			return prefErr
+		}
+		loc, _ := ownerLocation(tx, owner)
+		inQuiet, _ := quietWindow(prefs, now, loc)
+		quietInt := 0
+		deadlineAt := nowUnix + int64(body.TimeoutSec)
+		if inQuiet {
+			quietInt = 1
+			deadlineAt = 0
+		}
+		if _, err := tx.Exec(
+			`UPDATE deermate_delegation_decisions
+			 SET timeout_sec=?, deadline_at=?, quiet_paused=?, allow_default_continue=1,
+			     default_disallow_reason='', revision=revision+1, updated_at=?
+			 WHERE owner=? AND id=?`,
+			body.TimeoutSec, deadlineAt, quietInt, nowUnix, owner, d.ID,
+		); err != nil {
+			return err
+		}
+		if err := auditTx(tx, owner, "delegation.decision.deadline", d.ID); err != nil {
+			return err
+		}
+		loaded, loadErr := s.loadDelegationItemByID(tx, owner, item.ID)
+		if loadErr != nil {
+			return loadErr
+		}
+		if err := saveDelegationItemStateTx(tx, &loaded, nowUnix); err != nil {
+			return err
+		}
+		updated = loaded
+		return nil
+	})
+	if err != nil {
+		workError(w, err)
+		return
+	}
+	if disallowReason != "" {
+		respond(w, 409, map[string]any{
+			"detail": map[string]string{
+				"code":    "default_continue_disallowed",
+				"message": disallowReason,
+			},
+			"item": updated,
+		})
+		return
+	}
+	respond(w, 200, map[string]any{"item": updated})
+}
+
+func (s *Server) delegationItemAdopt(w http.ResponseWriter, r *http.Request) {
+	if !s.workAccess(w, r) {
+		return
+	}
+	owner := sessionOf(r).User.ID
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	var updated DelegationItem
+	nowUnix := time.Now().Unix()
+	err := s.Store.workTransaction(r.Context(), func(tx *sql.Tx) error {
+		item, err := s.loadDelegationItemByID(tx, owner, itemID)
+		if err != nil {
+			return err
+		}
+		if item.Delivery.AdoptedAt > 0 {
+			updated = item
+			return nil
+		}
+		if item.ItemState != delegationStateDelivered {
+			return ErrConflict
+		}
+		item.Delivery.AdoptedAt = nowUnix
+		item.ItemState = delegationStateEnded
+		item.NeedsReason = ""
+		if err := saveDelegationItemStateTx(tx, &item, nowUnix); err != nil {
+			return err
+		}
+		if err := auditTx(tx, owner, "delegation.adopt", item.ID); err != nil {
+			return err
+		}
+		loaded, loadErr := s.loadDelegationItemByID(tx, owner, item.ID)
+		if loadErr != nil {
+			return loadErr
+		}
+		updated = loaded
+		return nil
+	})
+	if err != nil {
+		workError(w, err)
+		return
+	}
+	respond(w, 200, map[string]any{"item": updated})
+}
+
+func (s *Server) delegationItemUnadopt(w http.ResponseWriter, r *http.Request) {
+	if !s.workAccess(w, r) {
+		return
+	}
+	owner := sessionOf(r).User.ID
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	var updated DelegationItem
+	nowUnix := time.Now().Unix()
+	err := s.Store.workTransaction(r.Context(), func(tx *sql.Tx) error {
+		item, err := s.loadDelegationItemByID(tx, owner, itemID)
+		if err != nil {
+			return err
+		}
+		if item.Delivery.AdoptedAt == 0 {
+			updated = item
+			return nil
+		}
+		item.Delivery.AdoptedAt = 0
+		item.ItemState, item.NeedsReason = DeriveItemState(
+			item.BriefStatus, item.StopRequestedAt, item.StopConfirmedAt, item.Delivery.AdoptedAt,
+			item.Steps, item.Decisions, nil,
+		)
+		if err := saveDelegationItemStateTx(tx, &item, nowUnix); err != nil {
+			return err
+		}
+		if err := auditTx(tx, owner, "delegation.unadopt", item.ID); err != nil {
+			return err
+		}
+		loaded, loadErr := s.loadDelegationItemByID(tx, owner, item.ID)
+		if loadErr != nil {
+			return loadErr
+		}
+		updated = loaded
+		return nil
+	})
+	if err != nil {
+		workError(w, err)
+		return
+	}
+	respond(w, 200, map[string]any{"item": updated})
+}
+
+func (s *Server) delegationItemRevise(w http.ResponseWriter, r *http.Request) {
+	if !s.workAccess(w, r) {
+		return
+	}
+	owner := sessionOf(r).User.ID
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	var body struct {
+		OperationID      string `json:"operation_id"`
+		ExpectedRevision int64  `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	opID := strings.TrimSpace(body.OperationID)
+	if opID != "" && !workOperationID.MatchString(opID) {
+		fail(w, 422, "invalid_input", "Invalid operation_id")
+		return
+	}
+	adapters, _ := s.loadOwnerAdapters(r.Context(), owner)
+	var created DelegationItem
+	nowUnix := time.Now().Unix()
+	reqHash := workHash([]any{"revise", itemID})
+	err := s.Store.workTransaction(r.Context(), func(tx *sql.Tx) error {
+		if opID != "" {
+			if targetID, savedHash, found, err := lookupDelegationOpTx(tx, owner, "revise", opID); err != nil {
+				return err
+			} else if found {
+				if savedHash != reqHash {
+					return ErrConflict
+				}
+				loaded, loadErr := s.loadDelegationItemByID(tx, owner, targetID)
+				if loadErr != nil {
+					return loadErr
+				}
+				created = loaded
+				return nil
+			}
+		}
+		orig, err := s.loadDelegationItemByID(tx, owner, itemID)
+		if err != nil {
+			return err
+		}
+		if body.ExpectedRevision > 0 && orig.Revision != body.ExpectedRevision {
+			return ErrConflict
+		}
+		tpl, brief, steps := BuildDefaultBrief(orig.Goal, orig.Template, orig.Brief.ExplicitExecutor, adapters)
+		if len(orig.Brief.Assumptions) > 0 {
+			brief.Assumptions = append([]string{}, orig.Brief.Assumptions...)
+		}
+		newID := delegationID("itm")
+		newTitle := safeWorkText(orig.Title+"（修订）", 120)
+		briefBytes, _ := json.Marshal(brief)
+		deliveryBytes, _ := json.Marshal(DelegationDeliverable{Template: tpl})
+		if _, err := tx.Exec(
+			`INSERT INTO deermate_delegation_items
+			 (id,owner,source_thread_id,parent_item_id,template,title,goal,brief_status,item_state,needs_reason,brief_json,delivery_json,stop_requested_at,stop_confirmed_at,revision,created_at,updated_at)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,0,1,?,?)`,
+			newID, owner, orig.SourceThreadID, orig.ID, tpl, newTitle, orig.Goal,
+			delegationBriefDraft, delegationStatePreparing, "",
+			string(briefBytes), string(deliveryBytes), nowUnix, nowUnix,
+		); err != nil {
+			return err
+		}
+		for i := range steps {
+			steps[i].ItemID = newID
+			steps[i].Owner = owner
+			steps[i].Revision = 1
+			steps[i].CreatedAt = nowUnix
+			steps[i].UpdatedAt = nowUnix
+			if err := insertDelegationStepTx(tx, steps[i]); err != nil {
+				return err
+			}
+		}
+		if opID != "" {
+			if err := recordDelegationOpTx(tx, owner, "revise", opID, newID, reqHash, nowUnix); err != nil {
+				return err
+			}
+		}
+		if err := auditTx(tx, owner, "delegation.revise", newID); err != nil {
+			return err
+		}
+		loaded, loadErr := s.loadDelegationItemByID(tx, owner, newID)
+		if loadErr != nil {
+			return loadErr
+		}
+		created = loaded
+		return nil
+	})
+	if err != nil {
+		workError(w, err)
+		return
+	}
+	respond(w, 200, map[string]any{"item": created})
 }

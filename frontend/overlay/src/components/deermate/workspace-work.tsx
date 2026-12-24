@@ -27,12 +27,29 @@ import { useThreads } from "@/core/threads/hooks";
 
 import { ContinuousSecretary } from "./continuous-secretary";
 import { mateAPI, type DelegationItem } from "./mate/model";
-import { MateWorkItemsSection } from "./patterns/mate-board-surfaces";
+import {
+  MateUndoBar,
+  MateWorkItemsSection,
+  type PendingUndoState,
+} from "./patterns/mate-board-surfaces";
+import {
+  MateCodeDeliverable,
+  MateDecisionActionCard,
+  MateDecisionDeliverable,
+} from "./patterns/mate-deliverable-surfaces";
 import { MateDetailDrawer } from "./patterns/mate-detail-drawer";
 import { WorkEmptyOnboarding } from "./patterns/onboarding-surfaces";
 import { AppShell } from "./patterns/shell";
 import { TaskDetail, type DeskTask } from "./task-detail";
+import { triggersAPI } from "./triggers/model";
 import { WorkspaceHeader } from "./workspace-assistant";
+
+function computeNextWeekFireAt(): number {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  d.setHours(9, 0, 0, 0);
+  return Math.floor(d.getTime() / 1000);
+}
 
 export function WorkspaceWork() {
   const { user } = useAuth();
@@ -47,6 +64,11 @@ export function WorkspaceWork() {
   const [selected, setSelected] = useState<DeskTask | null>(null);
   const [selectedItem, setSelectedItem] = useState<DelegationItem | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingUndo, setPendingUndo] = useState<{
+    state: PendingUndoState;
+    itemId: string;
+  } | null>(null);
+  const [toast, setToast] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
 
   const itemsQuery = useQuery({
@@ -58,6 +80,17 @@ export function WorkspaceWork() {
     retry: 1,
   });
 
+  const queueQuery = useQuery({
+    queryKey: ["deermate", "attention-queue", owner],
+    queryFn: () => mateAPI.listAttentionQueue(owner),
+    enabled: Boolean(owner),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    retry: 1,
+  });
+
+  const timezone = queueQuery.data?.timezone ?? "UTC";
+
   const invalidateAll = () => {
     void qc.invalidateQueries({ queryKey: ["deermate", "items", owner] });
     void qc.invalidateQueries({
@@ -65,6 +98,7 @@ export function WorkspaceWork() {
     });
     void qc.invalidateQueries({ queryKey: ["deermate", "inbox", owner] });
     void qc.invalidateQueries({ queryKey: ["deermate", "policy-decisions"] });
+    void qc.invalidateQueries({ queryKey: ["workspace-snapshot", owner] });
   };
 
   const stopMutation = useMutation({
@@ -95,6 +129,83 @@ export function WorkspaceWork() {
       setSelectedItem(res.item);
       invalidateAll();
     },
+  });
+
+  const chooseMutation = useMutation({
+    mutationFn: (args: { itemId: string; decId: string; key: string }) =>
+      mateAPI.chooseDecision(owner, args.itemId, args.decId, {
+        choice_key: args.key,
+        operation_id: `ch_${args.decId}_${args.key}_${Date.now()}`,
+      }),
+    onSuccess: (res) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+    },
+  });
+
+  const holdMutation = useMutation({
+    mutationFn: (args: { itemId: string; decId: string }) =>
+      mateAPI.holdDecision(owner, args.itemId, args.decId, {}),
+    onSuccess: (res) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+    },
+  });
+
+  const deadlineMutation = useMutation({
+    mutationFn: (args: { itemId: string; decId: string; timeoutSec: number }) =>
+      mateAPI.updateDecisionDeadline(owner, args.itemId, args.decId, {
+        timeout_sec: args.timeoutSec,
+      }),
+    onSuccess: (res) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+    },
+  });
+
+  const adoptMutation = useMutation({
+    mutationFn: (itemId: string) => mateAPI.adoptItem(owner, itemId),
+    onSuccess: (res, itemId) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+      setPendingUndo({
+        itemId,
+        state: {
+          id: `adopt-${Date.now()}`,
+          label: dmCopy(zh, "mate.board.undoAdopted"),
+          remainingSec: 5,
+          kind: "adopt",
+        },
+      });
+    },
+  });
+
+  const reviseMutation = useMutation({
+    mutationFn: (itemId: string) =>
+      mateAPI.reviseItem(owner, itemId, {
+        operation_id: `rev_${itemId}_${Date.now()}`,
+      }),
+    onSuccess: (res) => {
+      setSelectedItem(res.item);
+      invalidateAll();
+    },
+  });
+
+  const remindMutation = useMutation({
+    mutationFn: (item: DelegationItem) =>
+      triggersAPI.create(owner, {
+        title: item.title,
+        prompt: item.delivery.conclusion ?? item.goal,
+        kind: "reminder_only",
+        schedule_type: "one_off",
+        fire_at: computeNextWeekFireAt(),
+        timezone,
+      }),
+    onSuccess: () => {
+      setToast(dmCopy(zh, "mate.deliver.remindedToast"));
+      invalidateAll();
+    },
+    onError: () => setToast(dmCopy(zh, "mate.deliver.remindError")),
   });
 
   const threads = useThreads({
@@ -349,13 +460,122 @@ export function WorkspaceWork() {
         item={currentDrawerItem}
         open={drawerOpen}
         canMutate={isAdmin}
-        busy={stopMutation.isPending || recoverMutation.isPending}
+        busy={
+          stopMutation.isPending ||
+          recoverMutation.isPending ||
+          chooseMutation.isPending ||
+          holdMutation.isPending ||
+          deadlineMutation.isPending ||
+          adoptMutation.isPending ||
+          reviseMutation.isPending ||
+          remindMutation.isPending
+        }
+        decisionCardSlot={(dec) =>
+          currentDrawerItem ? (
+            <MateDecisionActionCard
+              zh={zh}
+              decision={dec}
+              timezone={timezone}
+              canMutate={isAdmin}
+              quarantined={currentDrawerItem.quarantined}
+              busy={
+                chooseMutation.isPending ||
+                holdMutation.isPending ||
+                deadlineMutation.isPending
+              }
+              onChoose={(key) =>
+                chooseMutation.mutate({
+                  itemId: currentDrawerItem.id,
+                  decId: dec.id,
+                  key,
+                })
+              }
+              onHold={() =>
+                holdMutation.mutate({
+                  itemId: currentDrawerItem.id,
+                  decId: dec.id,
+                })
+              }
+              onUpdateDeadline={(timeoutSec) =>
+                deadlineMutation.mutate({
+                  itemId: currentDrawerItem.id,
+                  decId: dec.id,
+                  timeoutSec,
+                })
+              }
+            />
+          ) : null
+        }
+        deliverableSlot={
+          currentDrawerItem &&
+          (currentDrawerItem.item_state === "delivered" ||
+            Boolean(currentDrawerItem.delivery.conclusion) ||
+            Boolean(currentDrawerItem.delivery.summary) ||
+            Boolean(currentDrawerItem.delivery.diff) ||
+            Boolean(currentDrawerItem.delivery.validation) ||
+            (currentDrawerItem.delivery.files?.length ?? 0) > 0 ||
+            (currentDrawerItem.delivery.prior_deliverables?.length ?? 0) > 0) ? (
+            currentDrawerItem.template === "code_change" ? (
+              <MateCodeDeliverable
+                zh={zh}
+                item={currentDrawerItem}
+                canMutate={isAdmin}
+                busy={adoptMutation.isPending || reviseMutation.isPending}
+                onAdopt={() => adoptMutation.mutate(currentDrawerItem.id)}
+                onRevise={() => reviseMutation.mutate(currentDrawerItem.id)}
+              />
+            ) : (
+              <MateDecisionDeliverable
+                zh={zh}
+                item={currentDrawerItem}
+                canMutate={isAdmin}
+                busy={
+                  chooseMutation.isPending ||
+                  adoptMutation.isPending ||
+                  reviseMutation.isPending ||
+                  remindMutation.isPending
+                }
+                onSwitchChoice={(decId, key) =>
+                  chooseMutation.mutate({
+                    itemId: currentDrawerItem.id,
+                    decId,
+                    key,
+                  })
+                }
+                onRemindNextWeek={() =>
+                  remindMutation.mutate(currentDrawerItem)
+                }
+                onAdopt={() => adoptMutation.mutate(currentDrawerItem.id)}
+                onRevise={() => reviseMutation.mutate(currentDrawerItem.id)}
+              />
+            )
+          ) : null
+        }
         onOpenChange={setDrawerOpen}
         onStop={(id) => stopMutation.mutate(id)}
         onRecoverStep={(itemId, stepId, action) =>
           recoverMutation.mutate({ itemId, stepId, action })
         }
       />
+      <MateUndoBar
+        zh={zh}
+        pending={pendingUndo?.state ?? null}
+        onUndo={() => {
+          if (!pendingUndo) return;
+          const id = pendingUndo.itemId;
+          setPendingUndo(null);
+          void mateAPI.unadoptItem(owner, id).then((res) => {
+            setSelectedItem(res.item);
+            setToast(dmCopy(zh, "mate.board.undoUnadopted"));
+            invalidateAll();
+          });
+        }}
+      />
+      {toast && (
+        <div role="status" aria-live="polite" className="sr-only">
+          {toast}
+        </div>
+      )}
       <TaskDetail
         task={selected}
         onClose={() => setSelected(null)}

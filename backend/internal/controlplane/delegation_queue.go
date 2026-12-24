@@ -82,7 +82,10 @@ func (s *Server) buildAttentionQueue(ctx context.Context, owner string, now time
 			if scanErr != nil {
 				continue
 			}
-			it := itemsMap[d.ItemID]
+			it, ok := itemsMap[d.ItemID]
+			if !ok || it.BriefStatus == delegationBriefAbandoned || it.StopConfirmedAt > 0 || it.Delivery.AdoptedAt > 0 {
+				continue
+			}
 			kind := "answer"
 			consequence := "等待你的回复后继续执行"
 			if d.Kind == "choice" {
@@ -176,7 +179,10 @@ func (s *Server) buildAttentionQueue(ctx context.Context, owner string, now time
 			if st.State == "outcome_unknown" && st.PolicyOperationID != "" && policyOpSet[st.PolicyOperationID] {
 				continue
 			}
-			it := itemsMap[st.ItemID]
+			it, ok := itemsMap[st.ItemID]
+			if !ok || it.BriefStatus == delegationBriefAbandoned || it.StopConfirmedAt > 0 || it.Delivery.AdoptedAt > 0 {
+				continue
+			}
 			kind := "step_failed"
 			summaryText := st.ErrorMessage
 			if summaryText == "" {

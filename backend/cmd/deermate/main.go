@@ -86,6 +86,7 @@ func run() error {
 	go handler.RunMemoryConsolidationQueue(ctx)
 	go handler.RunContinuousQueue(ctx)
 	go handler.RunTriggerQueue(ctx)
+	go handler.RunDelegationQueue(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

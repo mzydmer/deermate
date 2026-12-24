@@ -42,6 +42,11 @@ import {
   MateShortcutsDialog,
 } from "./patterns/mate-command-palette";
 import { MateSplitDelegation } from "./patterns/mate-delegation-surfaces";
+import {
+  MateCodeDeliverable,
+  MateDecisionActionCard,
+  MateDecisionDeliverable,
+} from "./patterns/mate-deliverable-surfaces";
 import { MateDetailDrawer } from "./patterns/mate-detail-drawer";
 import { WorkspaceOnboardingCard } from "./patterns/onboarding-surfaces";
 import { AppShell, TopBar } from "./patterns/shell";
@@ -51,7 +56,7 @@ import {
   policyAPI,
   type PolicyDecision,
 } from "./policy/model";
-import { type TriggerRecord } from "./triggers/model";
+import { triggersAPI, type TriggerRecord } from "./triggers/model";
 import { formatRelativeFire } from "./triggers/schedule";
 import { workspaceAPI } from "./workspace-api";
 import { HistoryProgress } from "./workspace-memory";
@@ -384,9 +389,58 @@ export function WorkspaceAssistant() {
     mutationFn: (args: { itemId: string; decId: string; key: string }) =>
       mateAPI.chooseDecision(owner, args.itemId, args.decId, {
         choice_key: args.key,
-        operation_id: `ch_${args.decId}_${args.key}`,
+        operation_id: `ch_${args.decId}_${args.key}_${Date.now()}`,
       }),
     onSuccess: invalidateAll,
+  });
+
+  const holdMutation = useMutation({
+    mutationFn: (args: { itemId: string; decId: string }) =>
+      mateAPI.holdDecision(owner, args.itemId, args.decId, {}),
+    onSuccess: invalidateAll,
+  });
+
+  const deadlineMutation = useMutation({
+    mutationFn: (args: { itemId: string; decId: string; timeoutSec: number }) =>
+      mateAPI.updateDecisionDeadline(owner, args.itemId, args.decId, {
+        timeout_sec: args.timeoutSec,
+      }),
+    onSuccess: invalidateAll,
+  });
+
+  const reviseMutation = useMutation({
+    mutationFn: (itemId: string) =>
+      mateAPI.reviseItem(owner, itemId, {
+        operation_id: `rev_${itemId}_${Date.now()}`,
+      }),
+    onSuccess: (res) => {
+      setDrawerOpen(false);
+      setSplitError("");
+      setSplitItem(res.item);
+      setSplitOpen(true);
+      invalidateAll();
+    },
+  });
+
+  const remindMutation = useMutation({
+    mutationFn: (item: DelegationItem) => {
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      d.setHours(9, 0, 0, 0);
+      return triggersAPI.create(owner, {
+        title: item.title,
+        prompt: item.delivery.conclusion ?? item.goal,
+        kind: "reminder_only",
+        schedule_type: "one_off",
+        fire_at: Math.floor(d.getTime() / 1000),
+        timezone,
+      });
+    },
+    onSuccess: () => {
+      setAnnouncement(dmCopy(zh, "mate.deliver.remindedToast"));
+      invalidateAll();
+    },
+    onError: () => setAnnouncement(dmCopy(zh, "mate.deliver.remindError")),
   });
 
   const adoptMutation = useMutation({
@@ -837,9 +891,94 @@ export function WorkspaceAssistant() {
         busy={
           stopMutation.isPending ||
           recoverMutation.isPending ||
-          chooseMutation.isPending
+          chooseMutation.isPending ||
+          holdMutation.isPending ||
+          deadlineMutation.isPending ||
+          adoptMutation.isPending ||
+          reviseMutation.isPending ||
+          remindMutation.isPending
         }
         linkedPolicyDecision={linkedPolicy ?? null}
+        decisionCardSlot={(dec) =>
+          activeItem ? (
+            <MateDecisionActionCard
+              zh={zh}
+              decision={dec}
+              timezone={timezone}
+              canMutate={isAdmin}
+              quarantined={activeItem.quarantined}
+              busy={
+                chooseMutation.isPending ||
+                holdMutation.isPending ||
+                deadlineMutation.isPending
+              }
+              onChoose={(key) =>
+                chooseMutation.mutate({
+                  itemId: activeItem.id,
+                  decId: dec.id,
+                  key,
+                })
+              }
+              onHold={() =>
+                holdMutation.mutate({
+                  itemId: activeItem.id,
+                  decId: dec.id,
+                })
+              }
+              onUpdateDeadline={(timeoutSec) =>
+                deadlineMutation.mutate({
+                  itemId: activeItem.id,
+                  decId: dec.id,
+                  timeoutSec,
+                })
+              }
+            />
+          ) : null
+        }
+        deliverableSlot={
+          activeItem &&
+          (activeItem.item_state === "delivered" ||
+            Boolean(activeItem.delivery.conclusion) ||
+            Boolean(activeItem.delivery.summary) ||
+            Boolean(activeItem.delivery.diff) ||
+            Boolean(activeItem.delivery.validation) ||
+            (activeItem.delivery.files?.length ?? 0) > 0 ||
+            (activeItem.delivery.prior_deliverables?.length ?? 0) > 0) ? (
+            activeItem.template === "code_change" ? (
+              <MateCodeDeliverable
+                zh={zh}
+                item={activeItem}
+                linkedPolicyDecision={linkedPolicy ?? null}
+                canMutate={isAdmin}
+                busy={adoptMutation.isPending || reviseMutation.isPending}
+                onAdopt={() => adoptMutation.mutate(activeItem.id)}
+                onRevise={() => reviseMutation.mutate(activeItem.id)}
+              />
+            ) : (
+              <MateDecisionDeliverable
+                zh={zh}
+                item={activeItem}
+                canMutate={isAdmin}
+                busy={
+                  chooseMutation.isPending ||
+                  adoptMutation.isPending ||
+                  reviseMutation.isPending ||
+                  remindMutation.isPending
+                }
+                onSwitchChoice={(decId, key) =>
+                  chooseMutation.mutate({
+                    itemId: activeItem.id,
+                    decId,
+                    key,
+                  })
+                }
+                onRemindNextWeek={() => remindMutation.mutate(activeItem)}
+                onAdopt={() => adoptMutation.mutate(activeItem.id)}
+                onRevise={() => reviseMutation.mutate(activeItem.id)}
+              />
+            )
+          ) : null
+        }
         onOpenChange={setDrawerOpen}
         onStop={(id) => stopMutation.mutate(id)}
         onRecoverStep={(itemId, stepId, action) =>

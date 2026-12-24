@@ -388,3 +388,280 @@ func TestAttentionQueueUnifiedAndSorting(t *testing.T) {
 		t.Fatalf("expected queue count to drop to 3 after recovery, got %d", qResp.Count)
 	}
 }
+
+func seedReadOnlyAdmittedDecisionItem(t *testing.T, s *Store, owner, itemID, decID string, brief DelegationBrief, steps []DelegationStep, timeoutSec int, deadlineAt int64) {
+	t.Helper()
+	now := time.Now().Unix()
+	briefRaw, _ := json.Marshal(brief)
+	deliveryRaw, _ := json.Marshal(DelegationDeliverable{
+		Template: delegationTemplateDecision,
+		Sources:  []DelegationSource{{Kind: "repo", Label: "store.go", Ref: "backend/store.go:10"}},
+	})
+	if _, err := s.DB.Exec(
+		`INSERT INTO deermate_delegation_items
+		 (id,owner,source_thread_id,parent_item_id,template,title,goal,brief_status,item_state,needs_reason,brief_json,delivery_json,stop_requested_at,stop_confirmed_at,revision,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,0,1,?,?)`,
+		itemID, owner, "", "", delegationTemplateDecision, "队列评估", "SQLite 还是 Postgres？",
+		delegationBriefAdmitted, delegationStateNeedsYou, "decide", string(briefRaw), string(deliveryRaw), now, now,
+	); err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range steps {
+		st.ItemID = itemID
+		st.Owner = owner
+		st.Revision = 1
+		st.CreatedAt = now
+		st.UpdatedAt = now
+		if _, err := s.DB.Exec(
+			`INSERT INTO deermate_delegation_steps
+			 (id,item_id,owner,seq,title,kind,access_mode,estimated_calls,adapter_id,device_id,device_name,project_id,grant_id,work_id,policy_operation_id,state,summary,error_code,error_message,logs_json,evidence_json,wait_for_device,revision,created_at,updated_at)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)`,
+			st.ID, st.ItemID, st.Owner, st.Seq, st.Title, st.Kind, st.AccessMode, st.EstimatedCalls,
+			st.AdapterID, st.DeviceID, st.DeviceName, st.ProjectID, st.GrantID, st.WorkID, st.PolicyOperationID,
+			st.State, st.Summary, "", "", "[]", "{}", 0, now, now,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	optsRaw, _ := json.Marshal([]DelegationDecisionOption{
+		{Key: "A", Label: "保持 SQLite", Recommended: true},
+		{Key: "B", Label: "切换 Postgres"},
+	})
+	if _, err := s.DB.Exec(
+		`INSERT INTO deermate_delegation_decisions
+		 (id,item_id,step_id,owner,kind,title,prompt,options_json,recommended_key,allow_default_continue,default_disallow_reason,timeout_sec,deadline_at,quiet_paused,user_held,state,chosen_key,chosen_by,answer_text,revision,created_at,updated_at)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?, ?,?,0,0,'pending','','','',1,?,?)`,
+		decID, itemID, steps[0].ID, owner, "choice", "选哪个方案？", "两个方案接近，请你定一下",
+		string(optsRaw), "A", 1, "", timeoutSec, deadlineAt, now, now,
+	); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDefaultContinueGateAdversarial(t *testing.T) {
+	baseBrief := DelegationBrief{ReadOnly: true, HasOutbound: false, EstimatedCalls: 3}
+	roStep := []DelegationStep{{ID: "s1", AccessMode: "read_only", EstimatedCalls: 2, State: "pending"}}
+
+	if ok, reason := EvaluateDefaultContinue("choice", roStep, baseBrief, 5, false); !ok || reason != "" {
+		t.Fatalf("expected eligible read-only decision, got ok=%v reason=%q", ok, reason)
+	}
+	if ok, reason := EvaluateDefaultContinue("question", roStep, baseBrief, 5, false); ok || reason != "non_choice_decision" {
+		t.Fatalf("expected question disallowed, got ok=%v reason=%q", ok, reason)
+	}
+	if ok, reason := EvaluateDefaultContinue("choice", roStep, baseBrief, 5, true); ok || reason != "user_held" {
+		t.Fatalf("expected userHeld disallowed, got ok=%v reason=%q", ok, reason)
+	}
+	outBrief := baseBrief
+	outBrief.HasOutbound = true
+	if ok, reason := EvaluateDefaultContinue("choice", roStep, outBrief, 5, false); ok || reason != "has_outbound" {
+		t.Fatalf("expected outbound brief disallowed, got ok=%v reason=%q", ok, reason)
+	}
+	writeSteps := []DelegationStep{{ID: "s1", AccessMode: "write_worktree", EstimatedCalls: 1, State: "pending"}}
+	if ok, reason := EvaluateDefaultContinue("choice", writeSteps, baseBrief, 5, false); ok || reason != "non_readonly_step" {
+		t.Fatalf("expected write_worktree disallowed, got ok=%v reason=%q", ok, reason)
+	}
+	outSteps := []DelegationStep{{ID: "s1", AccessMode: "outbound", EstimatedCalls: 1, State: "pending"}}
+	if ok, reason := EvaluateDefaultContinue("choice", outSteps, baseBrief, 5, false); ok || reason != "non_readonly_step" {
+		t.Fatalf("expected outbound step disallowed, got ok=%v reason=%q", ok, reason)
+	}
+	overBriefSteps := []DelegationStep{{ID: "s1", AccessMode: "read_only", EstimatedCalls: 4, State: "pending"}}
+	if ok, reason := EvaluateDefaultContinue("choice", overBriefSteps, baseBrief, 10, false); ok || reason != "exceeds_brief_budget" {
+		t.Fatalf("expected over brief budget disallowed, got ok=%v reason=%q", ok, reason)
+	}
+	if ok, reason := EvaluateDefaultContinue("choice", roStep, baseBrief, 1, false); ok || reason != "exceeds_daily_budget" {
+		t.Fatalf("expected over daily budget disallowed, got ok=%v reason=%q", ok, reason)
+	}
+
+	// HTTP deadline patch returns 409 when remaining step is write_worktree.
+	s := testStore(t)
+	srv := testServer(t, s, func(w http.ResponseWriter, r *http.Request) {})
+	owner := account(t, s, "owner-adv@example.com", "admin")
+	b := session(t, s, owner)
+	seedReadOnlyAdmittedDecisionItem(t, s, owner.ID, "itm_adv", "dec_adv", baseBrief, writeSteps, 1800, time.Now().Unix()+1800)
+	w := request(srv, b, "PATCH", "/api/me/items/itm_adv/decisions/dec_adv/deadline", `{"timeout_sec":1800}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 409)
+}
+
+func TestQuietHoursPauseAndFullRestart(t *testing.T) {
+	s := testStore(t)
+	srv := testServer(t, s, func(w http.ResponseWriter, r *http.Request) {})
+	owner := account(t, s, "owner-qh@example.com", "admin")
+
+	if _, err := s.DB.Exec(
+		`INSERT OR REPLACE INTO deermate_personal_profiles
+		 (owner, display_name, timezone, memory_enabled, auto_capture_enabled, proactive_enabled, episode_recall_enabled, consolidation_schedule, revision, policy_revision, deletion_revision, policy_origin, policy_version)
+		 VALUES(?, 'Test', 'Asia/Shanghai', 1, 1, 1, 1, 'off', 1, 1, 1, 'default', 1)`,
+		owner.ID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Exec(
+		`INSERT OR REPLACE INTO deermate_notification_prefs
+		 (owner, quiet_hours_enabled, quiet_start_local, quiet_end_local, allow_urgent_during_quiet, daily_proactive_cap, digest_enabled, digest_hour_local, revision, updated_at)
+		 VALUES(?, 1, '22:30', '08:00', 1, 12, 0, 9, 1, 0)`,
+		owner.ID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	brief := DelegationBrief{ReadOnly: true, HasOutbound: false, EstimatedCalls: 3}
+	steps := []DelegationStep{
+		{ID: "stp_qh_1", Seq: 1, Title: "查资料", Kind: "research", AccessMode: "read_only", EstimatedCalls: 1, State: "completed"},
+		{ID: "stp_qh_2", Seq: 2, Title: "汇总", Kind: "synthesize", AccessMode: "read_only", EstimatedCalls: 1, State: "pending"},
+	}
+	deadlineAt := time.Date(2026, 12, 24, 22, 40, 0, 0, loc).Unix()
+	seedReadOnlyAdmittedDecisionItem(t, s, owner.ID, "itm_qh", "dec_qh", brief, steps, 1800, deadlineAt)
+
+	// Inside quiet hours (23:00): pause countdown, do NOT default.
+	tQuiet := time.Date(2026, 12, 24, 23, 0, 0, 0, loc)
+	if n, err := srv.ProcessDelegationTimeouts(context.Background(), tQuiet); err != nil || n != 0 {
+		t.Fatalf("expected 0 fired during quiet hours, got n=%d err=%v", n, err)
+	}
+	item, err := srv.loadDelegationItemByID(s.DB, owner.ID, "itm_qh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !item.Decisions[0].QuietPaused || item.Decisions[0].DeadlineAt != 0 || item.Decisions[0].State != "pending" {
+		t.Fatalf("expected quiet_paused=true deadline_at=0 pending, got %+v", item.Decisions[0])
+	}
+
+	// Exiting quiet hours (08:01): restart FULL 1800s countdown from scratch.
+	tWake := time.Date(2026, 12, 25, 8, 1, 0, 0, loc)
+	if n, err := srv.ProcessDelegationTimeouts(context.Background(), tWake); err != nil || n != 0 {
+		t.Fatalf("expected 0 fired immediately after quiet hours, got n=%d err=%v", n, err)
+	}
+	item, _ = srv.loadDelegationItemByID(s.DB, owner.ID, "itm_qh")
+	wantDeadline := tWake.Unix() + 1800
+	if item.Decisions[0].QuietPaused || item.Decisions[0].DeadlineAt != wantDeadline || item.Decisions[0].State != "pending" {
+		t.Fatalf("expected full restart deadline=%d, got %+v", wantDeadline, item.Decisions[0])
+	}
+
+	// After full restarted timeout (08:32): default fires, never auto-adopts.
+	tFire := time.Date(2026, 12, 25, 8, 32, 0, 0, loc)
+	if n, err := srv.ProcessDelegationTimeouts(context.Background(), tFire); err != nil || n != 1 {
+		t.Fatalf("expected 1 fired after full restart timeout, got n=%d err=%v", n, err)
+	}
+	item, _ = srv.loadDelegationItemByID(s.DB, owner.ID, "itm_qh")
+	if item.Decisions[0].State != "defaulted" || item.Decisions[0].ChosenBy != "timeout_default" || item.Decisions[0].ChosenKey != "A" {
+		t.Fatalf("unexpected decision after timeout: %+v", item.Decisions[0])
+	}
+	if !item.Delivery.DefaultedWithoutConfirmation || item.Delivery.DefaultedChoice != "A" || item.Delivery.AdoptedAt != 0 || item.ItemState != delegationStateDelivered {
+		t.Fatalf("unexpected delivery/state after timeout: state=%s delivery=%+v", item.ItemState, item.Delivery)
+	}
+}
+
+func TestDefaultContinueAndSwitchToBPreservesOldResult(t *testing.T) {
+	s := testStore(t)
+	srv := testServer(t, s, func(w http.ResponseWriter, r *http.Request) {})
+	owner := account(t, s, "owner-sw@example.com", "admin")
+	b := session(t, s, owner)
+
+	brief := DelegationBrief{ReadOnly: true, HasOutbound: false, EstimatedCalls: 3}
+	steps := []DelegationStep{
+		{ID: "stp_sw_1", Seq: 1, Title: "查资料", Kind: "research", AccessMode: "read_only", EstimatedCalls: 1, State: "completed"},
+		{ID: "stp_sw_2", Seq: 2, Title: "汇总", Kind: "synthesize", AccessMode: "read_only", EstimatedCalls: 1, State: "pending"},
+	}
+	seedReadOnlyAdmittedDecisionItem(t, s, owner.ID, "itm_sw", "dec_sw", brief, steps, 1800, time.Now().Unix()-10)
+
+	// Default fires for A.
+	if n, err := srv.ProcessDelegationTimeouts(context.Background(), time.Now()); err != nil || n != 1 {
+		t.Fatalf("expected default fire, got n=%d err=%v", n, err)
+	}
+	// Switch to B: preserves A's deliverable snapshot, clears defaulted banner, re-queues synthesize.
+	w := request(srv, b, "POST", "/api/me/items/itm_sw/decisions/dec_sw/choose", `{"choice_key":"B","operation_id":"op_switch_b"}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 200)
+	var resp struct {
+		Item DelegationItem `json:"item"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Item.Delivery.PriorDeliverables) != 1 || resp.Item.Delivery.PriorDeliverables[0].ChoiceKey != "A" {
+		t.Fatalf("expected prior deliverable snapshot for A, got %+v", resp.Item.Delivery.PriorDeliverables)
+	}
+	if resp.Item.Delivery.DefaultedWithoutConfirmation {
+		t.Fatalf("expected defaulted flag cleared after explicit switch")
+	}
+	if resp.Item.ItemState != delegationStateRunning {
+		t.Fatalf("expected running after switching choice, got %s", resp.Item.ItemState)
+	}
+
+	// Mark synthesize step completed, then test adopt / unadopt / revise.
+	if _, err := s.DB.Exec("UPDATE deermate_delegation_steps SET state='completed' WHERE owner=? AND id='stp_sw_2'", owner.ID); err != nil {
+		t.Fatal(err)
+	}
+	w = request(srv, b, "POST", "/api/me/items/itm_sw/adopt", `{}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 200)
+	w = request(srv, b, "POST", "/api/me/items/itm_sw/unadopt", `{}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 200)
+	w = request(srv, b, "POST", "/api/me/items/itm_sw/revise", `{"operation_id":"op_rev_1"}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 200)
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Item.ParentItemID != "itm_sw" || resp.Item.BriefStatus != delegationBriefDraft || resp.Item.ID == "itm_sw" {
+		t.Fatalf("expected new draft pointing to parent itm_sw, got %+v", resp.Item)
+	}
+
+	// Confirm-stop cancels pending decisions and removes ended items from attention queue.
+	stopSteps := []DelegationStep{
+		{ID: "stp_stop_1", Seq: 1, Title: "查资料", Kind: "research", AccessMode: "read_only", EstimatedCalls: 1, State: "completed"},
+		{ID: "stp_stop_2", Seq: 2, Title: "汇总", Kind: "synthesize", AccessMode: "read_only", EstimatedCalls: 1, State: "pending"},
+	}
+	seedReadOnlyAdmittedDecisionItem(t, s, owner.ID, "itm_stop", "dec_stop", brief, stopSteps, 1800, time.Now().Unix()+1800)
+	w = request(srv, b, "POST", "/api/me/items/itm_stop/stop", `{"operation_id":"op_stp_1"}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 200)
+	w = request(srv, b, "POST", "/api/me/items/itm_stop/confirm-stop", `{}`, delegationHeaders(owner.ID))
+	requireStatus(t, w, 200)
+	stopped, _ := srv.loadDelegationItemByID(s.DB, owner.ID, "itm_stop")
+	if stopped.Decisions[0].State != "cancelled" {
+		t.Fatalf("expected pending decision cancelled on confirm-stop, got %s", stopped.Decisions[0].State)
+	}
+	qItems, _, _, err := srv.buildAttentionQueue(context.Background(), owner.ID, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range qItems {
+		if q.ItemID == "itm_stop" {
+			t.Fatalf("ended item must not stay in attention queue: %+v", q)
+		}
+	}
+}
+
+func TestDeliverableTrustAndIndependentVerification(t *testing.T) {
+	d := DelegationDeliverable{
+		Sources: []DelegationSource{
+			{Kind: "external", Label: "Docs", URL: "https://example.com", UntrustedReference: false},
+			{Kind: "repo", Label: "store.go", Ref: "backend/store.go:1"},
+		},
+		Validation: &DelegationValidation{
+			VerifiedByDeerMate: true,
+			Status:             "passed",
+			Command:            "go test ./...",
+		},
+	}
+	// Without independent proof, executor-claimed verification is stripped.
+	ApplyDeliverableTrustRules(&d, nil)
+	if !d.Sources[0].UntrustedReference {
+		t.Fatalf("external source must always be marked untrusted_reference=true")
+	}
+	if d.Validation.VerifiedByDeerMate || d.Validation.Status != "not_checked" {
+		t.Fatalf("executor self-claim must not remain verified: %+v", d.Validation)
+	}
+
+	// With explicit DeerMate independent verification proof, verified flag is kept.
+	zero := 0
+	ApplyDeliverableTrustRules(&d, &DelegationValidation{
+		VerifiedByDeerMate: true,
+		Status:             "passed",
+		Command:            "go test ./...",
+		ExitCode:           &zero,
+	})
+	if !d.Validation.VerifiedByDeerMate || d.Validation.Status != "passed" {
+		t.Fatalf("independent verification proof should be preserved: %+v", d.Validation)
+	}
+}
